@@ -65,6 +65,11 @@ function sanitizeIdPart(value: number | string): string {
   return String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+function plusDarkerGray(intensity: number): string {
+  const v = Math.round(Math.max(0, Math.min(1, 1 - intensity)) * 255);
+  return `rgb(${v}, ${v}, ${v})`;
+}
+
 export interface LiquidGlassProps
   extends React.ComponentPropsWithRef<"div">, LiquidGlassConfig {
   /** Color theme calibrated for dark or light surfaces. @default "dark" */
@@ -81,7 +86,7 @@ export interface LiquidGlassProps
   contentStyle?: React.CSSProperties;
 }
 
-export function LiquidGlass({
+export const LiquidGlass = React.memo(function LiquidGlass({
   ref,
   theme = GLASS_CONFIG.defaults.theme,
   variant,
@@ -151,7 +156,11 @@ export function LiquidGlass({
     !hasSolidBacking && (resolvedRefraction !== 0 || resolvedDispersion !== 0);
   const hasDispersion = resolvedDispersion !== 0;
   const hasFrost = resolvedFrost > 0;
-  const styleBorderRadius = style?.borderRadius;
+
+  // Only re-observe on className / borderRadius changes when radius isn't explicit
+  const dynamicClassName = radius === undefined ? className : undefined;
+  const dynamicBorderRadius =
+    radius === undefined ? style?.borderRadius : undefined;
 
   // Primitive extraction keeps useEffect immune to inline object literal re-renders
   const {
@@ -181,6 +190,7 @@ export function LiquidGlass({
     primaryScale: rimPrimaryScale,
     bounceScale: rimBounceScale,
     exp: rimExp,
+    widthPx: rimWidthPx,
   } = rimCfg;
 
   const isTinted = resolvedVariant === "tinted";
@@ -255,6 +265,7 @@ export function LiquidGlass({
         primaryScale: rimPrimaryScale,
         bounceScale: rimBounceScale,
         exp: rimExp,
+        widthPx: rimWidthPx,
       },
     };
 
@@ -330,8 +341,8 @@ export function LiquidGlass({
     };
   }, [
     radius,
-    styleBorderRadius,
-    className,
+    dynamicBorderRadius,
+    dynamicClassName,
     resolvedDepth,
     resolvedSplay,
     resolvedLightAngle,
@@ -357,12 +368,14 @@ export function LiquidGlass({
     rimPrimaryScale,
     rimBounceScale,
     rimExp,
+    rimWidthPx,
   ]);
 
   const refCfg = GLASS_CONFIG.refraction;
   const useSvg = layers?.svgBackdrop ?? false;
+  const useCssPlusDarker = layers?.cssPlusDarker ?? false;
   const fallbackDarkBlend: React.CSSProperties["mixBlendMode"] =
-    layers?.cssPlusDarker ? "plus-darker" : "normal";
+    useCssPlusDarker ? "plus-darker" : "normal";
 
   const hasDarkenLayer =
     Boolean(layers?.darkenUrl) &&
@@ -371,17 +384,20 @@ export function LiquidGlass({
     Boolean(layers?.brightenUrl) &&
     ((resolvedLightOpacity > 0 && bottomBrightenScale > 0) ||
       isLightIntensity > 0);
-  const hasRimLayer = Boolean(layers?.rimUrl) && rimCfg.enabled;
+  const hasRimLayer =
+    Boolean(layers?.rimUrl) && rimCfg.enabled && rimWidthPx > 0;
   const hasDisplacementPass =
     needsDisplacement && Boolean(layers?.displacementUrl);
   const needsMainSvgFilter = hasSolidBacking
     ? hasDarkenLayer
     : hasFrost || hasDisplacementPass || hasDarkenLayer;
+
+  // Prefer native CSS plus-darker over extra backdrop-filter SVG readbacks
+  const needsDsAllSvg = !useCssPlusDarker && dsCfg.all.enabled;
+  const needsDsSidesSvg = !useCssPlusDarker && dsCfg.sides.enabled;
+  const needsTintSvg = !useCssPlusDarker && Boolean(tintHex);
   const hasAnySvgFilter =
-    needsMainSvgFilter ||
-    dsCfg.all.enabled ||
-    dsCfg.sides.enabled ||
-    Boolean(tintHex);
+    needsMainSvgFilter || needsDsAllSvg || needsDsSidesSvg || needsTintSvg;
 
   const activeFilterId = `lg-${cleanId}-v${layers?.version ?? 0}-${hasSolidBacking ? 1 : 0}-${sanitizeIdPart(resolvedRefraction)}-${sanitizeIdPart(resolvedDispersion)}-${sanitizeIdPart(resolvedFrost)}`;
   const glassBackdrop = useSvg
@@ -456,12 +472,6 @@ export function LiquidGlass({
                       height={layers.h}
                       href={layers.displacementUrl}
                       preserveAspectRatio="none"
-                      result="dispMapRaw"
-                    />
-                    <feGaussianBlur
-                      in="dispMapRaw"
-                      stdDeviation={refCfg.dispMapBlurStdDev}
-                      edgeMode="duplicate"
                       result="dispMap"
                     />
                     {hasDispersion ? (
@@ -550,8 +560,8 @@ export function LiquidGlass({
               </filter>
             )}
 
-            {/* Drop Shadow 3: True Plus-Darker */}
-            {dsCfg.all.enabled && (
+            {/* Drop Shadow 3: SVG Plus-Darker Fallback (only when CSS plus-darker is unavailable) */}
+            {needsDsAllSvg && (
               <filter id={dsAllFilterId} colorInterpolationFilters="sRGB">
                 <feComponentTransfer>
                   <feFuncR
@@ -573,8 +583,8 @@ export function LiquidGlass({
               </filter>
             )}
 
-            {/* Drop Shadows 1 & 2: True Plus-Darker */}
-            {dsCfg.sides.enabled && (
+            {/* Drop Shadows 1 & 2: SVG Plus-Darker Fallback */}
+            {needsDsSidesSvg && (
               <filter id={dsSidesFilterId} colorInterpolationFilters="sRGB">
                 <feComponentTransfer>
                   <feFuncR
@@ -596,8 +606,8 @@ export function LiquidGlass({
               </filter>
             )}
 
-            {/* Tinted Variant: True Plus-Darker 100% Tint Fill */}
-            {tintHex && (
+            {/* Tinted Variant: SVG Plus-Darker Fallback */}
+            {needsTintSvg && (
               <filter id={tintFilterId} colorInterpolationFilters="sRGB">
                 <feComponentTransfer>
                   <feFuncR
@@ -634,15 +644,20 @@ export function LiquidGlass({
               layers.radius > 0
                 ? `${layers.radius + dsCfg.all.widthPx}px`
                 : "0px",
-            ...(useSvg
+            ...(useCssPlusDarker
               ? {
-                  backdropFilter: `url(#${dsAllFilterId})`,
-                  WebkitBackdropFilter: `url(#${dsAllFilterId})`,
+                  backgroundColor: plusDarkerGray(dsCfg.all.intensity),
+                  mixBlendMode: "plus-darker",
                 }
-              : {
-                  backgroundColor: `rgba(0, 0, 0, ${dsCfg.all.intensity})`,
-                  mixBlendMode: fallbackDarkBlend,
-                }),
+              : useSvg
+                ? {
+                    backdropFilter: `url(#${dsAllFilterId})`,
+                    WebkitBackdropFilter: `url(#${dsAllFilterId})`,
+                  }
+                : {
+                    backgroundColor: `rgba(0, 0, 0, ${dsCfg.all.intensity})`,
+                    mixBlendMode: "normal",
+                  }),
           }}
         />
       )}
@@ -662,15 +677,20 @@ export function LiquidGlass({
               layers.radius > 0
                 ? `${layers.radius + dsCfg.sides.widthPx}px`
                 : "0px",
-            ...(useSvg
+            ...(useCssPlusDarker
               ? {
-                  backdropFilter: `url(#${dsSidesFilterId})`,
-                  WebkitBackdropFilter: `url(#${dsSidesFilterId})`,
+                  backgroundColor: plusDarkerGray(dsCfg.sides.intensity),
+                  mixBlendMode: "plus-darker",
                 }
-              : {
-                  backgroundColor: `rgba(0, 0, 0, ${dsCfg.sides.intensity})`,
-                  mixBlendMode: fallbackDarkBlend,
-                }),
+              : useSvg
+                ? {
+                    backdropFilter: `url(#${dsSidesFilterId})`,
+                    WebkitBackdropFilter: `url(#${dsSidesFilterId})`,
+                  }
+                : {
+                    backgroundColor: `rgba(0, 0, 0, ${dsCfg.sides.intensity})`,
+                    mixBlendMode: "normal",
+                  }),
           }}
         />
       )}
@@ -713,17 +733,20 @@ export function LiquidGlass({
         <div
           style={{
             ...LAYER_BASE_STYLE,
-            ...(useSvg
+            ...(useCssPlusDarker
               ? {
-                  backdropFilter: `url(#${tintFilterId})`,
-                  WebkitBackdropFilter: `url(#${tintFilterId})`,
+                  backgroundColor: `rgb(${tintR}, ${tintG}, ${tintB})`,
+                  mixBlendMode: "plus-darker",
                 }
-              : {
-                  backgroundColor: tintHex,
-                  mixBlendMode: layers?.cssPlusDarker
-                    ? "plus-darker"
-                    : "multiply",
-                }),
+              : useSvg
+                ? {
+                    backdropFilter: `url(#${tintFilterId})`,
+                    WebkitBackdropFilter: `url(#${tintFilterId})`,
+                  }
+                : {
+                    backgroundColor: tintHex,
+                    mixBlendMode: "multiply",
+                  }),
           }}
         />
       )}
@@ -762,13 +785,11 @@ export function LiquidGlass({
         />
       )}
 
-      {/* 3. Surface-Normal Specular Rim */}
+      {/* 3. Pre-Clipped Surface-Normal Specular Rim */}
       {hasRimLayer && layers && (
         <div
           style={{
             ...LAYER_BG_STYLE,
-            ...RING_MASK_STYLE,
-            padding: `${rimCfg.widthPx}px`,
             backgroundImage: `url(${layers.rimUrl})`,
           }}
         />
@@ -787,4 +808,4 @@ export function LiquidGlass({
       </div>
     </div>
   );
-}
+});
