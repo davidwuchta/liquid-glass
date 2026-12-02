@@ -127,7 +127,7 @@ export function Select<T extends string>({
             ref={listRef}
             role="listbox"
             onScroll={updateScrollShadows}
-            className="max-h-[228px] space-y-0.5 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="max-h-57 space-y-0.5 overflow-y-auto p-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
             {options.map((opt) => {
               const active = opt.value === value;
