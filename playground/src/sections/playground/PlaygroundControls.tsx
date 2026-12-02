@@ -16,6 +16,7 @@ import {
   type GradientBlendMode,
   type PlaygroundState,
 } from "./config";
+import { ColorPicker } from "@/components/ColorPicker";
 
 interface PlaygroundControlsProps {
   state: PlaygroundState;
@@ -37,7 +38,7 @@ export function PlaygroundControls({
     <aside className="flex flex-col gap-6 rounded-3xl border border-border bg-cell p-5 lg:col-span-4">
       {/* Preset Controls */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
+        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
           Presets
         </h3>
         <Segmented<GlassTheme>
@@ -51,73 +52,71 @@ export function PlaygroundControls({
           options={VARIANT_OPTIONS}
         />
 
+        {/* Fills */}
         {state.variant !== "tinted" && (
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-xs text-neutral-300">Preset Fills</span>
-            <button
-              type="button"
-              onClick={() => onUpdate("fillsEnabled", !state.fillsEnabled)}
-              className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                state.fillsEnabled
-                  ? "bg-white text-background"
-                  : "border border-border bg-dark-grey text-text-muted hover:text-white"
-              }`}
-            >
-              {state.fillsEnabled ? "Enabled" : "Off"}
-            </button>
-          </div>
-        )}
-
-        {state.variant === "tinted" && (
-          <div className="pt-1">
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="text-neutral-300">Tint Color</span>
-              <span className="font-mono text-text-muted">{state.tint}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {TINT_PRESET_KEYS.map((presetKey) => {
-                const hex = GLASS_TINT_PRESETS[presetKey];
-                const active = state.tint === presetKey;
-                return (
-                  <button
-                    key={presetKey}
-                    type="button"
-                    title={presetKey}
-                    onClick={() => onUpdate("tint", presetKey)}
-                    className={`h-7 w-7 cursor-pointer rounded-full border-2 transition-transform hover:scale-105 ${
-                      active ? "scale-110 border-white" : "border-border"
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                );
-              })}
-              <label
-                title="Custom tint color"
-                className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-dark-grey px-2.5 text-[11px] text-neutral-300 hover:text-white"
+          <div className="space-y-3">
+            <div className="flex flex-col gap-3">
+              <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
+                Fills
+              </h3>
+              <button
+                type="button"
+                onClick={() => onUpdate("fillsEnabled", !state.fillsEnabled)}
+                className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  state.fillsEnabled
+                    ? "border border-white bg-white text-background"
+                    : "border border-border bg-background/75 text-text-muted hover:text-white hover:bg-dark-grey"
+                }`}
               >
-                <input
-                  type="color"
-                  value={
-                    state.tint.startsWith("#")
-                      ? state.tint
-                      : (GLASS_TINT_PRESETS[state.tint as GlassTintColor] ??
-                        "#0088FF")
-                  }
-                  onChange={(e) => onUpdate("tint", e.target.value)}
-                  className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
-                />
-                Custom
-              </label>
+                {state.fillsEnabled ? "Enabled" : "Off"}
+              </button>
             </div>
           </div>
         )}
-      </div>
 
-      <hr className="border-border" />
+        {state.variant === "tinted" &&
+          (() => {
+            const isCustomTint = !(state.tint in GLASS_TINT_PRESETS);
+            const resolvedHex = isCustomTint
+              ? state.tint
+              : GLASS_TINT_PRESETS[state.tint as GlassTintColor];
+
+            return (
+              <div className="flex items-center justify-between gap-1 rounded-full border border-border bg-background/75 p-1.5">
+                {TINT_PRESET_KEYS.map((presetKey) => {
+                  const hex = GLASS_TINT_PRESETS[presetKey];
+                  const active = state.tint === presetKey;
+                  return (
+                    <button
+                      key={presetKey}
+                      type="button"
+                      title={presetKey}
+                      onClick={() => onUpdate("tint", presetKey)}
+                      className={`h-6 w-6 cursor-pointer rounded-full transition-all duration-150 ${
+                        active
+                          ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-background"
+                          : "opacity-85 hover:scale-105 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  );
+                })}
+
+                <ColorPicker
+                  value={resolvedHex}
+                  active={isCustomTint}
+                  conicWhenInactive
+                  title="Custom tint color"
+                  onChange={(hex) => onUpdate("tint", hex)}
+                />
+              </div>
+            );
+          })()}
+      </div>
 
       {/* Size Controls */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
+        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
           Size
         </h3>
         <Slider
@@ -148,11 +147,9 @@ export function PlaygroundControls({
         />
       </div>
 
-      <hr className="border-border" />
-
       {/* Optical Controls */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
+        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
           Optics
         </h3>
         <Slider
@@ -193,11 +190,9 @@ export function PlaygroundControls({
         />
       </div>
 
-      <hr className="border-border" />
-
       {/* Lighting Controls */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
+        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
           Lighting
         </h3>
         <Slider
@@ -222,9 +217,9 @@ export function PlaygroundControls({
 
       {/* Container Gradient Controls */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
-            Container Gradient
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
+            Gradient
           </h3>
           <button
             type="button"
@@ -232,7 +227,7 @@ export function PlaygroundControls({
             className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
               state.gradientEnabled
                 ? "bg-white text-background"
-                : "border border-border bg-dark-grey text-text-muted hover:text-white"
+                : "border border-border bg-background/75 text-text-muted hover:text-white hover:bg-dark-grey"
             }`}
           >
             {state.gradientEnabled ? "Enabled" : "Off"}
@@ -243,18 +238,19 @@ export function PlaygroundControls({
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between text-xs">
               <span className="text-neutral-300">Color</span>
-              <label className="flex cursor-pointer items-center gap-2 font-mono text-text-muted">
-                {state.gradientColor}
-                <input
-                  type="color"
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-text-muted">
+                  {state.gradientColor}
+                </span>
+                <ColorPicker
                   value={state.gradientColor}
-                  onChange={(e) =>
-                    onUpdate("gradientColor", e.target.value.toUpperCase())
-                  }
-                  className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0"
+                  active
+                  title="Gradient color"
+                  onChange={(hex) => onUpdate("gradientColor", hex)}
                 />
-              </label>
+              </div>
             </div>
+
             <Slider
               label="Opacity"
               value={state.gradientOpacity}
