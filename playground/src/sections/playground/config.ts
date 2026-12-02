@@ -1,5 +1,6 @@
 import {
   GLASS_CONFIG,
+  GLASS_PRESETS,
   GLASS_TINT_PRESETS,
   type GlassTheme,
   type GlassTintColor,
@@ -131,7 +132,8 @@ export const INITIAL_STATE: PlaygroundState = {
 
 export function buildJsxSnippet(state: PlaygroundState): string {
   const d = GLASS_CONFIG.defaults;
-  const defaultFrost = state.variant === "opaque" ? 16 : d.frost;
+  const defaultFrost =
+    GLASS_PRESETS[state.theme][state.variant].frost ?? d.frost;
   const lines: string[] = ["<LiquidGlass"];
 
   lines.push(`  style={{ width: ${state.width}, height: ${state.height} }}`);

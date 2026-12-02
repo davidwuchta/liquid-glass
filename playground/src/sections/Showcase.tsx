@@ -92,6 +92,7 @@ export function Showcase() {
               theme="dark"
               variant="clear"
               dispersion={0}
+              frost={2}
               fills={false}
               radius={1000}
               className="w-24 h-24"
@@ -146,7 +147,7 @@ export function Showcase() {
         {/* Opaque Light */}
         <ShowcaseCard
           title="Opaque Light"
-          subtitle='theme="light" variant="opaque" dispersion={0} frost={90}'
+          subtitle='theme="light" variant="opaque" dispersion={0}'
           image={SHOWCASE_IMAGES.clearLight}
           imageClassName="brightness-110"
         >
@@ -155,7 +156,6 @@ export function Showcase() {
               theme="light"
               variant="opaque"
               dispersion={0}
-              frost={90}
               radius={1000}
               className="w-48 h-24"
               contentClassName="flex items-center justify-center"
@@ -170,7 +170,7 @@ export function Showcase() {
         {/* Opaque Dark */}
         <ShowcaseCard
           title="Opaque Dark"
-          subtitle='theme="dark" variant="opaque" dispersion={0} frost={90}'
+          subtitle='theme="dark" variant="opaque" dispersion={0}'
           image={SHOWCASE_IMAGES.opaqueGradient}
         >
           <Draggable resetSignal={resetSignal}>
@@ -178,7 +178,6 @@ export function Showcase() {
               theme="dark"
               variant="opaque"
               dispersion={0}
-              frost={90}
               radius={1000}
               className="w-48 h-24"
               contentClassName="flex flex-col items-center justify-center text-white"

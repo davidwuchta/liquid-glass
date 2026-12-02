@@ -119,7 +119,7 @@ export function Example() {
 | `refraction`       | `number`                          | `70`                  | Edge lens displacement strength (`0`–`100`).                                                       |
 | `depth`            | `number`                          | `30`                  | Width of the refracting glass bevel in pixels.                                                     |
 | `dispersion`       | `number`                          | `20`                  | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter.                   |
-| `frost`            | `number`                          | `6`, `16` (on opaque) | Backdrop blur intensity.                                                                           |
+| `frost`            | `number`                          | `6`, `60` (on opaque) | Backdrop blur intensity.                                                                           |
 | `splay`            | `number`                          | `20`                  | Bevel falloff curve sharpness (`0`–`100`).                                                         |
 | `lightAngle`       | `number`                          | `0`                   | Specular rim and bevel lighting direction in degrees.                                              |
 | `lightOpacity`     | `number`                          | `25`                  | Master brightness of the rim highlight and bevel shading (`0`–`100`).                              |

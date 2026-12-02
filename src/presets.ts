@@ -291,7 +291,7 @@ export interface LiquidGlassConfig {
   depth?: number;
   /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 */
   dispersion?: number;
-  /** Backdrop blur intensity. @default 6 (16 on "opaque") */
+  /** Backdrop blur intensity. @default 6 (80 on "opaque") */
   frost?: number;
   /** Curve sharpness of the bevel falloff (0-100). @default 20 */
   splay?: number;
@@ -334,7 +334,7 @@ export const GLASS_PRESETS: Record<
       ],
     },
     opaque: {
-      frost: 16,
+      frost: 60,
       innerShadow: {
         light: { intensity: 0.08 },
         dark: false,
@@ -346,9 +346,10 @@ export const GLASS_PRESETS: Record<
       },
       // Ordered bottom-to-top (reverse of Figma's top-to-bottom Fill panel)
       fills: [
-        { color: "rgba(26, 26, 26, 0.7)", blendMode: "luminosity" }, // 3: #1A1A1A 70%
-        { color: "rgba(26, 26, 26, 0.9)", blendMode: "luminosity" }, // 2: #1A1A1A 90%
-        { color: "rgba(26, 26, 26, 1)", blendMode: "lighten" }, // 1: #1A1A1A 100%
+        { color: "rgba(15, 15, 15, 0.95)", blendMode: "normal" },
+        // { color: "rgba(26, 26, 26, 0.7)", blendMode: "luminosity" }, // 3: #1A1A1A 70%
+        // { color: "rgba(26, 26, 26, 0.9)", blendMode: "luminosity" }, // 2: #1A1A1A 90%
+        // { color: "rgba(26, 26, 26, 1)", blendMode: "lighten" }, // 1: #1A1A1A 100%
       ],
     },
     tinted: {
@@ -384,7 +385,7 @@ export const GLASS_PRESETS: Record<
       ],
     },
     opaque: {
-      frost: 16,
+      frost: 60,
       innerShadow: {
         light: { intensity: 0.123 },
         dark: false,
@@ -396,8 +397,9 @@ export const GLASS_PRESETS: Record<
       },
       // Ordered bottom-to-top (reverse of Figma's top-to-bottom Fill panel)
       fills: [
-        { color: "rgba(255, 255, 255, 0.7)", blendMode: "lighten" }, // 2: #FFFFFF 70%
-        { color: "rgba(191, 191, 191, 0.1)", blendMode: "darken" }, // 1: #BFBFBF 10%
+        { color: "rgba(240, 240, 240, 0.95)", blendMode: "normal" },
+        // { color: "rgba(255, 255, 255, 0.7)", blendMode: "lighten" }, // 2: #FFFFFF 70%
+        // { color: "rgba(191, 191, 191, 0.1)", blendMode: "darken" }, // 1: #BFBFBF 10%
       ],
     },
     tinted: {

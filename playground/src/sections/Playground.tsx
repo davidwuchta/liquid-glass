@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { GlassVariant } from "@davidwuchta/liquid-glass";
+import {
+  GLASS_CONFIG,
+  GLASS_PRESETS,
+  type GlassVariant,
+} from "@davidwuchta/liquid-glass";
 import {
   buildJsxSnippet,
   INITIAL_STATE,
@@ -37,7 +41,10 @@ export function Playground() {
     setState((prev) => ({
       ...prev,
       variant: nextVariant,
-      frost: nextVariant === "opaque" ? 16 : 6,
+      fillsEnabled: nextVariant === "opaque",
+      frost:
+        GLASS_PRESETS[prev.theme][nextVariant].frost ??
+        GLASS_CONFIG.defaults.frost,
     }));
   };
 
