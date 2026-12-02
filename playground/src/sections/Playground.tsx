@@ -134,7 +134,7 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-border bg-background p-1">
+    <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-full border border-border bg-background p-1">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -142,7 +142,7 @@ function Segmented<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${
               active
                 ? "bg-white text-background"
                 : "text-text-muted hover:text-white"
@@ -295,9 +295,9 @@ export function Playground() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Live Interactive Canvas */}
-        <div className="flex flex-col gap-3 lg:col-span-8">
+        <div className="flex flex-col gap-4 lg:col-span-8">
           <div className="relative flex min-h-140 w-full items-center justify-center overflow-hidden rounded-3xl border border-border bg-background">
             {/* Background Layer (direct sibling of Draggable/LiquidGlass for un-isolated blending) */}
             {bg === "photo" && (
@@ -481,7 +481,7 @@ export function Playground() {
           </div>
 
           {/* Generated JSX Preview */}
-          <pre className="overflow-x-auto rounded-2xl border border-border bg-cell p-4 font-mono text-xs leading-relaxed text-neutral-300">
+          <pre className="overflow-x-auto rounded-3xl border border-border bg-cell p-4 font-mono text-xs leading-relaxed text-neutral-300">
             <code>{jsxSnippet}</code>
           </pre>
         </div>
