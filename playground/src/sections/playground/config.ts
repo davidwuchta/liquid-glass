@@ -27,13 +27,6 @@ export type BackgroundId =
 
 export type ShapeId = "widget" | "pill" | "circle" | "container";
 
-export type GradientBlendMode =
-  | "normal"
-  | "plus-lighter"
-  | "screen"
-  | "soft-light"
-  | "overlay";
-
 export const SHAPES: Record<
   ShapeId,
   { label: string; width: number; height: number; defaultRadius: number }
@@ -76,13 +69,28 @@ export const TINT_PRESET_KEYS = Object.keys(
   GLASS_TINT_PRESETS,
 ) as GlassTintColor[];
 
-export const GRADIENT_BLEND_MODES: readonly GradientBlendMode[] = [
+export const GRADIENT_BLEND_MODES = [
   "normal",
   "plus-lighter",
+  "plus-darker",
+  "multiply",
   "screen",
-  "soft-light",
   "overlay",
-];
+  "darken",
+  "lighten",
+  "color-dodge",
+  "color-burn",
+  "hard-light",
+  "soft-light",
+  "difference",
+  "exclusion",
+  "hue",
+  "saturation",
+  "color",
+  "luminosity",
+] as const;
+
+export type GradientBlendMode = (typeof GRADIENT_BLEND_MODES)[number];
 
 export const GRADIENT_BLEND_MODE_OPTIONS = GRADIENT_BLEND_MODES.map((mode) => ({
   value: mode,
@@ -146,6 +154,8 @@ export function buildJsxSnippet(state: PlaygroundState): string {
   const d = GLASS_CONFIG.defaults;
   const defaultFrost =
     GLASS_PRESETS[state.theme][state.variant].frost ?? d.frost;
+  const maxRadius = Math.floor(Math.min(state.width, state.height) / 2);
+  const clampedRadius = Math.min(state.radius, maxRadius);
   const lines: string[] = ["<LiquidGlass"];
 
   lines.push(`  style={{ width: ${state.width}, height: ${state.height} }}`);
@@ -154,7 +164,7 @@ export function buildJsxSnippet(state: PlaygroundState): string {
   if (state.variant === "tinted" && state.tint !== d.tint) {
     lines.push(`  tint="${state.tint}"`);
   }
-  lines.push(`  radius={${state.radius}}`);
+  lines.push(`  radius={${clampedRadius}}`);
   if (state.refraction !== d.refraction) {
     lines.push(`  refraction={${state.refraction}}`);
   }

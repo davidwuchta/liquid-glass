@@ -235,6 +235,7 @@ export function PlaygroundControls({
               <Select<GradientBlendMode>
                 value={state.gradientBlendMode}
                 options={GRADIENT_BLEND_MODE_OPTIONS}
+                direction="up"
                 onChange={(mode) => onUpdate("gradientBlendMode", mode)}
               />
             </div>

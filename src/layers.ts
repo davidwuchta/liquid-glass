@@ -231,6 +231,9 @@ export function getOrGenerateLayers(
     };
   }
 
+  const innerX = rx - r;
+  const innerY = ry - r;
+
   const sdRoundedBox = (px: number, py: number, cornerR: number) => {
     const qx = Math.abs(px) - (rx - cornerR);
     const qy = Math.abs(py) - (ry - cornerR);
@@ -241,8 +244,33 @@ export function getOrGenerateLayers(
     );
   };
 
+  const normal = { x: 0, y: 0 };
+  const computeRoundedBoxNormal = (
+    px: number,
+    py: number,
+    boxInnerX: number,
+    boxInnerY: number,
+  ) => {
+    const qx = Math.abs(px) - boxInnerX;
+    const qy = Math.abs(py) - boxInnerY;
+
+    if (qx > 0 && qy > 0) {
+      const len = Math.hypot(qx, qy) || 1;
+      normal.x = (px < 0 ? -qx : qx) / len;
+      normal.y = (py < 0 ? -qy : qy) / len;
+    } else if (qx > qy) {
+      normal.x = px < 0 ? -1 : px > 0 ? 1 : 0;
+      normal.y = 0;
+    } else if (qy > qx) {
+      normal.x = 0;
+      normal.y = py < 0 ? -1 : py > 0 ? 1 : 0;
+    } else {
+      normal.x = px < 0 ? -Math.SQRT1_2 : px > 0 ? Math.SQRT1_2 : 0;
+      normal.y = py < 0 ? -Math.SQRT1_2 : py > 0 ? Math.SQRT1_2 : 0;
+    }
+  };
+
   const bevel = Math.max(1, depth);
-  const eps = refCfg.normalEps;
 
   let displacementUrl = cachedDisp ?? "";
   if (computeDisp) {
@@ -274,13 +302,9 @@ export function getOrGenerateLayers(
             continue;
           }
 
-          const gx =
-            sdRoundedBox(px + eps, py, r) - sdRoundedBox(px - eps, py, r);
-          const gy =
-            sdRoundedBox(px, py + eps, r) - sdRoundedBox(px, py - eps, r);
-          const len = Math.hypot(gx, gy) || 1;
-          const normX = gx / len;
-          const normY = gy / len;
+          computeRoundedBoxNormal(px, py, innerX, innerY);
+          const normX = normal.x;
+          const normY = normal.y;
 
           const clampedDist = Math.max(0, distFromEdge);
           const t = 1 - clampedDist / bevel;
@@ -346,6 +370,8 @@ export function getOrGenerateLayers(
       ry,
     );
     const sameShadeRadius = rShade === r;
+    const shadeInnerX = rx - rShade;
+    const shadeInnerY = ry - rShade;
     const shadeDepth = Math.max(
       bevelCfg.shadeDepthMin,
       depth * bevelCfg.shadeDepthFactor,
@@ -373,21 +399,17 @@ export function getOrGenerateLayers(
     );
 
     for (let y = 0; y < h; y++) {
-      const py = y - ry;
+      const py = y + 0.5 - ry;
       for (let x = 0; x < w; x++) {
-        const px = x - rx;
+        const px = x + 0.5 - rx;
         const distFromEdge = -sdRoundedBox(px, py, r);
 
         if (distFromEdge < -0.5 || distFromEdge >= maxComputeDist) continue;
 
         const idx = (y * w + x) * 4;
-        const gx =
-          sdRoundedBox(px + eps, py, r) - sdRoundedBox(px - eps, py, r);
-        const gy =
-          sdRoundedBox(px, py + eps, r) - sdRoundedBox(px, py - eps, r);
-        const len = Math.hypot(gx, gy) || 1;
-        const normX = gx / len;
-        const normY = gy / len;
+        computeRoundedBoxNormal(px, py, innerX, innerY);
+        const normX = normal.x;
+        const normY = normal.y;
 
         // --- A. Fixed-Distance Bevel Shading + Inner Shadows 1, 2 & 3 ---
         if (
@@ -401,16 +423,11 @@ export function getOrGenerateLayers(
           let sNormX = normX;
           let sNormY = normY;
           if (!sameShadeRadius) {
-            const sgx =
-              sdRoundedBox(px + 1, py, rShade) -
-              sdRoundedBox(px - 1, py, rShade);
-            const sgy =
-              sdRoundedBox(px, py + 1, rShade) -
-              sdRoundedBox(px, py - 1, rShade);
-            const slen = Math.hypot(sgx, sgy) || 1;
-            sNormX = sgx / slen;
-            sNormY = sgy / slen;
+            computeRoundedBoxNormal(px, py, shadeInnerX, shadeInnerY);
+            sNormX = normal.x;
+            sNormY = normal.y;
           }
+
           const shadeDot = sNormX * lx + sNormY * ly;
 
           if (distFromEdge < shadeDepth) {

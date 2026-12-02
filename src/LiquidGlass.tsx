@@ -240,7 +240,8 @@ export const LiquidGlass = React.memo(function LiquidGlass({
 
   const dynamicWidth = style?.width;
   const dynamicHeight = style?.height;
-  const syncLayersRef = useRef<() => void>(() => {});
+  const syncLayersRef = useRef<(onlyIfResized?: boolean) => void>(() => {});
+  const lastSizeRef = useRef({ w: 0, h: 0, r: -1 });
 
   useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
@@ -283,7 +284,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       },
     };
 
-    const syncLayers = () => {
+    const syncLayers = (onlyIfResized = false) => {
       const w = container.clientWidth;
       const h = container.clientHeight;
       if (w <= 0 || h <= 0) return;
@@ -291,6 +292,16 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       const computedRadius =
         radius ??
         (parseFloat(getComputedStyle(container).borderTopLeftRadius) || 0);
+
+      if (
+        onlyIfResized &&
+        lastSizeRef.current.w === w &&
+        lastSizeRef.current.h === h &&
+        lastSizeRef.current.r === computedRadius
+      ) {
+        return;
+      }
+      lastSizeRef.current = { w, h, r: computedRadius };
 
       const generated = getOrGenerateLayers(
         w,
@@ -372,11 +383,21 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     const container = containerRef.current;
     if (!container) return;
 
+    let rafId: number | null = null;
     const observer = new ResizeObserver(() => {
-      syncLayersRef.current();
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        syncLayersRef.current(true);
+      });
     });
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+    };
   }, []);
 
   const refCfg = GLASS_CONFIG.refraction;
@@ -396,9 +417,11 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     Boolean(layers?.rimUrl) && rimCfg.enabled && rimWidthPx > 0;
   const hasDisplacementPass =
     needsDisplacement && Boolean(layers?.displacementUrl);
-  const needsMainSvgFilter = hasSolidBacking
-    ? hasDarkenLayer
-    : hasFrost || hasDisplacementPass || hasDarkenLayer;
+  const needsBackdropEffect =
+    !hasSolidBacking && (hasFrost || hasDisplacementPass);
+  const useCssDarken = !useSvg || (!needsBackdropEffect && useCssPlusDarker);
+  const needsMainSvgFilter =
+    needsBackdropEffect || (hasDarkenLayer && !useCssDarken);
 
   // Prefer native CSS plus-darker over extra backdrop-filter SVG readbacks
   const needsDsAllSvg = !useCssPlusDarker && dsCfg.all.enabled;
@@ -725,8 +748,8 @@ export const LiquidGlass = React.memo(function LiquidGlass({
         />
       )}
 
-      {/* 1A. Non-Chromium Top Darkening + Inner Shadow 3 Fallback */}
-      {!useSvg && layers && hasDarkenLayer && (
+      {/* 1A. CSS Top Darkening + Inner Shadow 3 (Non-Chromium or no-backdrop SVG skip) */}
+      {useCssDarken && layers && hasDarkenLayer && (
         <div
           style={{
             ...LAYER_BG_STYLE,

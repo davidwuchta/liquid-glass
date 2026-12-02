@@ -344,13 +344,7 @@ export const GLASS_PRESETS: Record<
         all: { intensity: 0.1 }, // #CCCCCC
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.04)",
       },
-      // Ordered bottom-to-top (reverse of Figma's top-to-bottom Fill panel)
-      fills: [
-        { color: "rgba(15, 15, 15, 0.95)", blendMode: "normal" },
-        // { color: "rgba(26, 26, 26, 0.7)", blendMode: "luminosity" }, // 3: #1A1A1A 70%
-        // { color: "rgba(26, 26, 26, 0.9)", blendMode: "luminosity" }, // 2: #1A1A1A 90%
-        // { color: "rgba(26, 26, 26, 1)", blendMode: "lighten" }, // 1: #1A1A1A 100%
-      ],
+      fills: [{ color: "rgba(15, 15, 15, 0.95)", blendMode: "normal" }],
     },
     tinted: {
       frost: 6,
@@ -376,7 +370,6 @@ export const GLASS_PRESETS: Record<
         all: { intensity: 0.045 }, // #E8E8E8
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.02)",
       },
-      // Ordered bottom-to-top (reverse of Figma's top-to-bottom Fill panel)
       fills: [
         { color: "rgba(0, 0, 0, 0.25)", blendMode: "normal" }, // 4: #000000 25%
         { color: "rgba(255, 255, 255, 0.25)", blendMode: "normal" }, // 3: #FFFFFF 25%
@@ -395,12 +388,7 @@ export const GLASS_PRESETS: Record<
         all: { intensity: 0.045 }, // #E8E8E8
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.02)",
       },
-      // Ordered bottom-to-top (reverse of Figma's top-to-bottom Fill panel)
-      fills: [
-        { color: "rgba(240, 240, 240, 0.95)", blendMode: "normal" },
-        // { color: "rgba(255, 255, 255, 0.7)", blendMode: "lighten" }, // 2: #FFFFFF 70%
-        // { color: "rgba(191, 191, 191, 0.1)", blendMode: "darken" }, // 1: #BFBFBF 10%
-      ],
+      fills: [{ color: "rgba(240, 240, 240, 0.95)", blendMode: "normal" }],
     },
     tinted: {
       frost: 6,
