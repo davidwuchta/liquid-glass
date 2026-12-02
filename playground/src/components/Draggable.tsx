@@ -1,13 +1,18 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface DraggableProps {
   children: React.ReactNode;
   className?: string;
+  resetSignal?: number;
 }
 
-export function Draggable({ children, className = "" }: DraggableProps) {
+export function Draggable({
+  children,
+  className = "",
+  resetSignal = 0,
+}: DraggableProps) {
   const ref = useRef<HTMLDivElement>(null);
   const offset = useRef({ x: 0, y: 0 });
   const dragStart = useRef<{
@@ -17,6 +22,14 @@ export function Draggable({ children, className = "" }: DraggableProps) {
     originY: number;
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    offset.current = { x: 0, y: 0 };
+    if (ref.current) {
+      ref.current.style.left = "0px";
+      ref.current.style.top = "0px";
+    }
+  }, [resetSignal]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;

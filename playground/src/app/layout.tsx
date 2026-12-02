@@ -17,7 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${interFont.variable} ${interFont.className} antialiased bg-black`}
+      className={`${interFont.variable} ${interFont.className} antialiased bg-background scroll-smooth`}
     >
       <body>{children}</body>
     </html>

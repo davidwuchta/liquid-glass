@@ -1,1 +1,18 @@
 @import "tailwindcss";
+@source "../";
+
+:root {
+  --background: #111111;
+  --cell: #181818;
+  --dark-grey: #282828;
+  --border: #2e2e2e;
+  --text-muted: #8a8a8a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-cell: var(--cell);
+  --color-dark-grey: var(--dark-grey);
+  --color-border: var(--border);
+  --color-text-muted: var(--text-muted);
+}
