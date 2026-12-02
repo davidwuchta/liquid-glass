@@ -25,7 +25,7 @@ export type BackgroundId =
   | "lightStrips"
   | "custom";
 
-export type ShapeId = "widget" | "pill";
+export type ShapeId = "widget" | "pill" | "circle" | "container";
 
 export type GradientBlendMode =
   | "normal"
@@ -39,7 +39,9 @@ export const SHAPES: Record<
   { label: string; width: number; height: number; defaultRadius: number }
 > = {
   widget: { label: "Widget", width: 256, height: 256, defaultRadius: 64 },
+  circle: { label: "Circle", width: 128, height: 128, defaultRadius: 1000 },
   pill: { label: "Pill", width: 192, height: 96, defaultRadius: 1000 },
+  container: { label: "Container", width: 512, height: 256, defaultRadius: 64 },
 };
 
 export const SHAPE_OPTIONS: readonly SegmentedOption<ShapeId>[] = (

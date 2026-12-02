@@ -84,7 +84,7 @@ export function Showcase() {
         {/* Clear */}
         <ShowcaseCard
           title="Clear"
-          subtitle='variant="clear" dispersion={0} fills={false}'
+          subtitle='variant="clear" frost={2} dispersion={0} fills={false}'
           image={SHOWCASE_IMAGES.clearDark}
         >
           <Draggable resetSignal={resetSignal}>
