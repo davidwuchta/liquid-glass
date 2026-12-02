@@ -153,7 +153,7 @@ function Slider({
 
 interface PillRect {
   left: number;
-  width: number;
+  right: number;
   animate: boolean;
 }
 
@@ -181,23 +181,40 @@ function Segmented<T extends string>({
   const [activePill, setActivePill] = useState<PillRect | null>(null);
   const [hoverPill, setHoverPill] = useState<HoverPillRect>({
     left: 0,
-    width: 0,
+    right: 0,
     visible: false,
     animate: false,
   });
+
+  const measureButton = useCallback((btn: HTMLButtonElement) => {
+    const container = containerRef.current;
+    if (!container) return null;
+    const cRect = container.getBoundingClientRect();
+    const bRect = btn.getBoundingClientRect();
+    const left =
+      bRect.left - (cRect.left + container.clientLeft) + container.scrollLeft;
+    const right = Math.max(0, container.clientWidth - left - bRect.width);
+    return { left, right };
+  }, []);
 
   const measureActive = useCallback(
     (animate: boolean) => {
       const btn = buttonRefs.current.get(value);
       if (!btn) return;
-      const left = btn.offsetLeft;
-      const width = btn.offsetWidth;
+      const rect = measureButton(btn);
+      if (!rect) return;
       setActivePill((prev) => {
-        if (prev && prev.left === left && prev.width === width) return prev;
-        return { left, width, animate: animate && prev !== null };
+        if (
+          prev &&
+          Math.abs(prev.left - rect.left) < 0.25 &&
+          Math.abs(prev.right - rect.right) < 0.25
+        ) {
+          return prev;
+        }
+        return { ...rect, animate: animate && prev !== null };
       });
     },
-    [value],
+    [value, measureButton],
   );
 
   useIsomorphicLayoutEffect(() => {
@@ -215,11 +232,10 @@ function Segmented<T extends string>({
   const handleOptionHover = (optValue: T) => {
     const btn = buttonRefs.current.get(optValue);
     if (!btn) return;
-    const left = btn.offsetLeft;
-    const width = btn.offsetWidth;
+    const rect = measureButton(btn);
+    if (!rect) return;
     setHoverPill((prev) => ({
-      left,
-      width,
+      ...rect,
       visible: true,
       animate: prev.visible,
     }));
@@ -249,14 +265,13 @@ function Segmented<T extends string>({
       {/* Hover Pill (grey, slides between options while hovering) */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-full bg-dark-grey ${
+        className={`pointer-events-none absolute inset-y-1 inset-x-0 z-0 bg-dark-grey will-change-[clip-path,opacity] ${
           hoverPill.animate
-            ? "transition-[transform,width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            ? "transition-[clip-path,opacity] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
             : "transition-opacity duration-150"
         } ${hoverPill.visible ? "opacity-100" : "opacity-0"}`}
         style={{
-          transform: `translate3d(${hoverPill.left}px, 0, 0)`,
-          width: `${hoverPill.width}px`,
+          clipPath: `inset(0px ${hoverPill.right}px 0px ${hoverPill.left}px round 9999px)`,
         }}
       />
 
@@ -264,14 +279,13 @@ function Segmented<T extends string>({
       {activePill && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute top-1 bottom-1 left-0 z-10 rounded-full bg-white ${
+          className={`pointer-events-none absolute inset-y-1 inset-x-0 z-10 bg-white will-change-[clip-path] ${
             activePill.animate
-              ? "transition-[transform,width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              ? "transition-[clip-path] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
               : ""
           }`}
           style={{
-            transform: `translate3d(${activePill.left}px, 0, 0)`,
-            width: `${activePill.width}px`,
+            clipPath: `inset(0px ${activePill.right}px 0px ${activePill.left}px round 9999px)`,
           }}
         />
       )}
