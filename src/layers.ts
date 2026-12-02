@@ -35,10 +35,15 @@ const EMPTY_SHADING: ShadingLayers = {
   rimUrl: "",
 };
 
-const DISP_SCALE = 0.5;
+const DISP_SCALE = 1.0;
 
 const dispCache = new Map<string, string>();
 const shadingCache = new Map<string, ShadingLayers>();
+
+function getDispScale(): number {
+  if (typeof window === "undefined") return 1;
+  return Math.min(Math.max(1, window.devicePixelRatio || 1), 2);
+}
 
 function lruGet<T>(cache: Map<string, T>, key: string): T | undefined {
   const value = cache.get(key);
@@ -181,7 +186,8 @@ export function getOrGenerateLayers(
   const needsAnyShading = needsDarken || needsBrighten || needsRim;
 
   const needsDisp = svgBackdrop && needsDisplacement;
-  const dispKey = `${w}x${h}-${r}-${depth}-${splay}`;
+  const dispScale = getDispScale();
+  const dispKey = `${w}x${h}-${r}-${depth}-${splay}-${dispScale}`;
   const shadingKey = [
     `${w}x${h}`,
     r,
@@ -243,8 +249,8 @@ export function getOrGenerateLayers(
   // --- 1. Half-Resolution Pre-Blurred Displacement Map ---
   let displacementUrl = cachedDisp ?? "";
   if (computeDisp) {
-    const dw = Math.max(1, Math.ceil(w * DISP_SCALE));
-    const dh = Math.max(1, Math.ceil(h * DISP_SCALE));
+    const dw = Math.max(1, Math.ceil(w * dispScale));
+    const dh = Math.max(1, Math.ceil(h * dispScale));
     const dispSurface = createCanvas2D(dw, dh);
 
     if (dispSurface) {
@@ -307,7 +313,7 @@ export function getOrGenerateLayers(
       dispSurface.ctx.putImageData(dispSurface.img, 0, 0);
       displacementUrl = blurDisplacementCanvas(
         dispSurface.canvas,
-        refCfg.dispMapBlurStdDev * DISP_SCALE,
+        refCfg.dispMapBlurStdDev * dispScale,
       );
       lruSet(dispCache, dispKey, displacementUrl);
     }

@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 import {
   detectCssPlusDarkerSupport,
   detectSvgBackdropSupport,
@@ -17,6 +24,9 @@ import {
   type GlassVariant,
   type LiquidGlassConfig,
 } from "./presets";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const SVG_STYLE: React.CSSProperties = {
   pointerEvents: "none",
@@ -50,7 +60,7 @@ const LAYER_BASE_STYLE: React.CSSProperties = {
 
 const LAYER_BG_STYLE: React.CSSProperties = {
   ...LAYER_BASE_STYLE,
-  backgroundSize: "cover",
+  backgroundSize: "100% 100%",
   backgroundPosition: "center",
 };
 
@@ -228,7 +238,11 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     [ref],
   );
 
-  useEffect(() => {
+  const dynamicWidth = style?.width;
+  const dynamicHeight = style?.height;
+  const syncLayersRef = useRef<() => void>(() => {});
+
+  useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -269,78 +283,61 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       },
     };
 
-    let lastW = 0;
-    let lastH = 0;
-    let lastR = -1;
-    let rafId = 0;
-
-    const observer = new ResizeObserver(() => {
+    const syncLayers = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
       const computedRadius =
         radius ??
         (parseFloat(getComputedStyle(container).borderTopLeftRadius) || 0);
 
-      if (
-        w <= 0 ||
-        h <= 0 ||
-        (w === lastW && h === lastH && computedRadius === lastR)
-      ) {
-        return;
-      }
-      lastW = w;
-      lastH = h;
-      lastR = computedRadius;
+      const generated = getOrGenerateLayers(
+        w,
+        h,
+        computedRadius,
+        resolvedDepth,
+        resolvedSplay,
+        resolvedLightAngle,
+        resolvedLightOpacity,
+        layerConfig,
+        svgBackdrop,
+      );
+      const clampedRadius = Math.min(computedRadius, w / 2, h / 2);
 
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const generated = getOrGenerateLayers(
+      setLayers((prev) => {
+        if (
+          prev &&
+          prev.w === w &&
+          prev.h === h &&
+          prev.radius === clampedRadius &&
+          prev.svgBackdrop === svgBackdrop &&
+          prev.cssPlusDarker === cssPlusDarker &&
+          prev.displacementUrl === generated.displacementUrl &&
+          prev.darkenUrl === generated.darkenUrl &&
+          prev.brightenUrl === generated.brightenUrl &&
+          prev.rimUrl === generated.rimUrl
+        ) {
+          return prev;
+        }
+        return {
+          version: (prev?.version ?? 0) + 1,
           w,
           h,
-          computedRadius,
-          resolvedDepth,
-          resolvedSplay,
-          resolvedLightAngle,
-          resolvedLightOpacity,
-          layerConfig,
+          radius: clampedRadius,
           svgBackdrop,
-        );
-        const clampedRadius = Math.min(computedRadius, w / 2, h / 2);
-        setLayers((prev) => {
-          if (
-            prev &&
-            prev.w === w &&
-            prev.h === h &&
-            prev.radius === clampedRadius &&
-            prev.svgBackdrop === svgBackdrop &&
-            prev.cssPlusDarker === cssPlusDarker &&
-            prev.displacementUrl === generated.displacementUrl &&
-            prev.darkenUrl === generated.darkenUrl &&
-            prev.brightenUrl === generated.brightenUrl &&
-            prev.rimUrl === generated.rimUrl
-          ) {
-            return prev;
-          }
-          return {
-            version: (prev?.version ?? 0) + 1,
-            w,
-            h,
-            radius: clampedRadius,
-            svgBackdrop,
-            cssPlusDarker,
-            ...generated,
-          };
-        });
+          cssPlusDarker,
+          ...generated,
+        };
       });
-    });
-
-    observer.observe(container);
-    return () => {
-      observer.disconnect();
-      if (rafId) cancelAnimationFrame(rafId);
     };
+
+    syncLayersRef.current = syncLayers;
+    syncLayers();
   }, [
     radius,
+    dynamicWidth,
+    dynamicHeight,
     dynamicBorderRadius,
     dynamicClassName,
     resolvedDepth,
@@ -370,6 +367,17 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     rimExp,
     rimWidthPx,
   ]);
+
+  useIsomorphicLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(() => {
+      syncLayersRef.current();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   const refCfg = GLASS_CONFIG.refraction;
   const useSvg = layers?.svgBackdrop ?? false;

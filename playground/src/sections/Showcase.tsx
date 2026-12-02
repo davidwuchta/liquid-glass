@@ -8,7 +8,7 @@ import { Draggable } from "@/components/Draggable";
 import { LiquidGlass } from "@davidwuchta/liquid-glass";
 
 // Replace individual entries below with your own images later
-import ImgHomeBg from "@/assets/images/img-home-bg-06.jpg";
+import ImgHomeBg from "@/assets/images/img-bg-09.webp";
 
 const SHOWCASE_IMAGES = {
   clearDark: ImgHomeBg,

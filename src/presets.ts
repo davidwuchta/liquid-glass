@@ -168,7 +168,7 @@ export const GLASS_CONFIG = {
     chromaOffsetFactor: 14,
     frostStdDevFactor: 0.35,
     fallbackBlurFactor: 0.5,
-    dispMapBlurStdDev: 1.5,
+    dispMapBlurStdDev: 2.2,
     normalEps: 0.25,
     shoulderThreshold: 0.8,
   },

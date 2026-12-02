@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import {
   GLASS_CONFIG,
@@ -12,10 +19,26 @@ import {
 } from "@davidwuchta/liquid-glass";
 import { Draggable } from "@/components/Draggable";
 
-import ImgHomeBg from "@/assets/images/img-home-bg-06.jpg";
+import ImgBg01 from "@/assets/images/img-bg-01.webp";
+import ImgBg02 from "@/assets/images/img-bg-08.webp";
 
-type BackgroundId = "photo" | "grid" | "darkStrips" | "lightStrips" | "custom";
-type ShapeId = "card" | "pill" | "circle" | "widget";
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const PLAYGROUND_IMAGES = {
+  photo01: ImgBg01,
+  photo02: ImgBg02,
+};
+
+type BackgroundId =
+  | "photo01"
+  | "photo02"
+  | "grid"
+  | "checkerboard"
+  | "darkStrips"
+  | "lightStrips"
+  | "custom";
+type ShapeId = "widget" | "pill";
 type GradientBlendMode =
   | "normal"
   | "plus-lighter"
@@ -25,12 +48,10 @@ type GradientBlendMode =
 
 const SHAPES: Record<
   ShapeId,
-  { label: string; className: string; defaultRadius: number }
+  { label: string; width: number; height: number; defaultRadius: number }
 > = {
-  card: { label: "Card", className: "w-72 h-44", defaultRadius: 32 },
-  pill: { label: "Pill", className: "w-56 h-16", defaultRadius: 999 },
-  circle: { label: "Circle", className: "w-44 h-44", defaultRadius: 999 },
-  widget: { label: "Widget", className: "w-96 h-52", defaultRadius: 36 },
+  widget: { label: "Widget", width: 256, height: 256, defaultRadius: 64 },
+  pill: { label: "Pill", width: 192, height: 96, defaultRadius: 1000 },
 };
 
 const TINT_PRESET_KEYS = Object.keys(GLASS_TINT_PRESETS) as GlassTintColor[];
@@ -47,7 +68,10 @@ interface PlaygroundState {
   theme: GlassTheme;
   variant: GlassVariant;
   tint: string;
+  fillsEnabled: boolean;
   shape: ShapeId;
+  width: number;
+  height: number;
   radius: number;
   refraction: number;
   depth: number;
@@ -68,8 +92,11 @@ const INITIAL_STATE: PlaygroundState = {
   theme: "dark",
   variant: "clear",
   tint: "blue",
-  shape: "card",
-  radius: 32,
+  fillsEnabled: false,
+  shape: "widget",
+  width: SHAPES.widget.width,
+  height: SHAPES.widget.height,
+  radius: SHAPES.widget.defaultRadius,
   refraction: GLASS_CONFIG.defaults.refraction,
   depth: GLASS_CONFIG.defaults.depth,
   dispersion: GLASS_CONFIG.defaults.dispersion,
@@ -104,7 +131,7 @@ function Slider({
 }) {
   return (
     <label className="block">
-      <div className="mb-1.5 flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-xs mb-px">
         <span className="text-neutral-300">{label}</span>
         <span className="font-mono text-text-muted">
           {value}
@@ -124,28 +151,146 @@ function Slider({
   );
 }
 
+interface PillRect {
+  left: number;
+  width: number;
+  animate: boolean;
+}
+
+interface HoverPillRect extends PillRect {
+  visible: boolean;
+}
+
 function Segmented<T extends string>({
   options,
   value,
   onChange,
+  layout = "equal",
+  className = "",
+  inactiveClassName = "text-text-muted hover:text-white",
 }: {
-  options: { value: T; label: string }[];
+  options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  layout?: "equal" | "fit";
+  className?: string;
+  inactiveClassName?: string;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRefs = useRef(new Map<T, HTMLButtonElement>());
+  const [activePill, setActivePill] = useState<PillRect | null>(null);
+  const [hoverPill, setHoverPill] = useState<HoverPillRect>({
+    left: 0,
+    width: 0,
+    visible: false,
+    animate: false,
+  });
+
+  const measureActive = useCallback(
+    (animate: boolean) => {
+      const btn = buttonRefs.current.get(value);
+      if (!btn) return;
+      const left = btn.offsetLeft;
+      const width = btn.offsetWidth;
+      setActivePill((prev) => {
+        if (prev && prev.left === left && prev.width === width) return prev;
+        return { left, width, animate: animate && prev !== null };
+      });
+    },
+    [value],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    measureActive(true);
+  }, [measureActive, options]);
+
+  useIsomorphicLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(() => measureActive(false));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measureActive]);
+
+  const handleOptionHover = (optValue: T) => {
+    const btn = buttonRefs.current.get(optValue);
+    if (!btn) return;
+    const left = btn.offsetLeft;
+    const width = btn.offsetWidth;
+    setHoverPill((prev) => ({
+      left,
+      width,
+      visible: true,
+      animate: prev.visible,
+    }));
+  };
+
+  const handleMouseLeave = () => {
+    setHoverPill((prev) =>
+      prev.visible ? { ...prev, visible: false, animate: false } : prev,
+    );
+  };
+
+  const layoutClass =
+    layout === "equal"
+      ? "grid grid-flow-col auto-cols-fr"
+      : "flex flex-nowrap items-center";
+
+  const positionClass = /\b(absolute|fixed|sticky)\b/.test(className)
+    ? ""
+    : "relative";
+
   return (
-    <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-full border border-border bg-background p-1">
+    <div
+      ref={containerRef}
+      onMouseLeave={handleMouseLeave}
+      className={`${positionClass} gap-1 rounded-full border border-border bg-background/75 p-1 ${layoutClass} ${className}`}
+    >
+      {/* Hover Pill (grey, slides between options while hovering) */}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-full bg-dark-grey ${
+          hoverPill.animate
+            ? "transition-[transform,width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            : "transition-opacity duration-150"
+        } ${hoverPill.visible ? "opacity-100" : "opacity-0"}`}
+        style={{
+          transform: `translate3d(${hoverPill.left}px, 0, 0)`,
+          width: `${hoverPill.width}px`,
+        }}
+      />
+
+      {/* Active Pill (white, slides on selection) */}
+      {activePill && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1 bottom-1 left-0 z-10 rounded-full bg-white ${
+            activePill.animate
+              ? "transition-[transform,width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              : ""
+          }`}
+          style={{
+            transform: `translate3d(${activePill.left}px, 0, 0)`,
+            width: `${activePill.width}px`,
+          }}
+        />
+      )}
+
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
+            ref={(el) => {
+              if (el) buttonRefs.current.set(opt.value, el);
+              else buttonRefs.current.delete(opt.value);
+            }}
             type="button"
+            onMouseEnter={() => handleOptionHover(opt.value)}
+            onFocus={() => handleOptionHover(opt.value)}
             onClick={() => onChange(opt.value)}
-            className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              active
-                ? "bg-white text-background"
-                : "text-text-muted hover:text-white"
+            className={`relative z-20 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 ${
+              active ? "text-background" : inactiveClassName
             }`}
           >
             {opt.label}
@@ -158,7 +303,7 @@ function Segmented<T extends string>({
 
 export function Playground() {
   const [state, setState] = useState<PlaygroundState>(INITIAL_STATE);
-  const [bg, setBg] = useState<BackgroundId>("photo");
+  const [bg, setBg] = useState<BackgroundId>("photo01");
   const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
   const [resetDragSignal, setResetDragSignal] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -186,10 +331,13 @@ export function Playground() {
   };
 
   const handleShapeChange = (nextShape: ShapeId) => {
+    const preset = SHAPES[nextShape];
     setState((prev) => ({
       ...prev,
       shape: nextShape,
-      radius: SHAPES[nextShape].defaultRadius,
+      width: preset.width,
+      height: preset.height,
+      radius: preset.defaultRadius,
     }));
   };
 
@@ -214,7 +362,7 @@ export function Playground() {
     const defaultFrost = state.variant === "opaque" ? 16 : d.frost;
     const lines: string[] = ["<LiquidGlass"];
 
-    lines.push(`  className="${SHAPES[state.shape].className}"`);
+    lines.push(`  style={{ width: ${state.width}, height: ${state.height} }}`);
     if (state.theme !== d.theme) lines.push(`  theme="${state.theme}"`);
     if (state.variant !== d.variant) lines.push(`  variant="${state.variant}"`);
     if (state.variant === "tinted" && state.tint !== d.tint) {
@@ -235,6 +383,9 @@ export function Playground() {
     }
     if (state.lightOpacity !== d.lightOpacity) {
       lines.push(`  lightOpacity={${state.lightOpacity}}`);
+    }
+    if (state.variant !== "tinted" && !state.fillsEnabled) {
+      lines.push("  fills={false}");
     }
     if (state.gradientEnabled) {
       lines.push("  gradient={{");
@@ -261,12 +412,13 @@ export function Playground() {
     }
   };
 
-  const activeShape = SHAPES[state.shape];
   const isLightContent = state.theme === "light" && state.variant !== "tinted";
+  const maxRadius = Math.floor(Math.min(state.width, state.height) / 2);
 
   return (
-    <section id="playground" className="w-full scroll-mt-20 pt-16 pb-16">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <section id="playground" className="w-full scroll-mt-10 pt-16 pb-16">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-4 ">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-white">
             Interactive Playground
@@ -300,23 +452,18 @@ export function Playground() {
         <div className="flex flex-col gap-4 lg:col-span-8">
           <div className="relative flex min-h-140 w-full items-center justify-center overflow-hidden rounded-3xl border border-border bg-background">
             {/* Background Layer (direct sibling of Draggable/LiquidGlass for un-isolated blending) */}
-            {bg === "photo" && (
+            {(bg === "photo01" || bg === "photo02") && (
               <Image
-                src={ImgHomeBg}
-                alt="Playground background"
+                src={PLAYGROUND_IMAGES[bg]}
+                alt={
+                  bg === "photo01"
+                    ? "Playground background 01"
+                    : "Playground background 02"
+                }
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 66vw"
                 className="pointer-events-none select-none object-cover"
-              />
-            )}
-
-            {bg === "custom" && customBgUrl && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={customBgUrl}
-                alt="Custom uploaded background"
-                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
               />
             )}
 
@@ -325,16 +472,24 @@ export function Playground() {
                 className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-background select-none"
                 style={{
                   backgroundImage:
-                    "linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px)",
-                  backgroundSize: "32px 32px",
+                    "linear-gradient(to right, rgb(128,128,128) 1px, transparent 1px), linear-gradient(to bottom, rgb(128,128,128) 1px, transparent 1px)",
+                  backgroundSize: "36px 36px",
+                  backgroundPosition: "center",
                 }}
-              >
-                <p className="text-center text-7xl font-black tracking-tighter text-white/90">
-                  LIQUID
-                  <br />
-                  GLASS
-                </p>
-              </div>
+              ></div>
+            )}
+
+            {bg === "checkerboard" && (
+              <div
+                className="pointer-events-none absolute inset-0 select-none"
+                style={{
+                  backgroundColor: "#1a1a1a",
+                  backgroundImage:
+                    "repeating-conic-gradient(#e5e5e5 0% 25%, #1a1a1a 0% 50%)",
+                  backgroundSize: "48px 48px",
+                  backgroundPosition: "center",
+                }}
+              />
             )}
 
             {bg === "darkStrips" && (
@@ -361,6 +516,15 @@ export function Playground() {
               </div>
             )}
 
+            {bg === "custom" && customBgUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={customBgUrl}
+                alt="Custom uploaded background"
+                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+              />
+            )}
+
             {/* Draggable LiquidGlass Specimen */}
             <Draggable resetSignal={resetDragSignal}>
               <LiquidGlass
@@ -375,7 +539,7 @@ export function Playground() {
                 splay={state.splay}
                 lightAngle={state.lightAngle}
                 lightOpacity={state.lightOpacity}
-                fills={false}
+                fills={state.fillsEnabled ? undefined : false}
                 gradient={
                   state.gradientEnabled
                     ? {
@@ -388,96 +552,65 @@ export function Playground() {
                       }
                     : false
                 }
-                className={activeShape.className}
+                style={{ width: state.width, height: state.height }}
                 contentClassName={`flex flex-col items-center justify-center px-6 text-center ${
                   isLightContent ? "text-black" : "text-white"
                 }`}
-              >
-                <span className="text-lg font-semibold tracking-tight">
-                  Liquid Glass
-                </span>
-                {state.shape !== "pill" && (
-                  <span
-                    className={`mt-1 text-xs ${
-                      isLightContent ? "text-black/65" : "text-white/70"
-                    }`}
-                  >
-                    Drag to inspect refraction
-                  </span>
-                )}
-              </LiquidGlass>
+              />
             </Draggable>
 
             {/* Top-left: Shape Selector */}
-            <div className="absolute top-4 left-4 z-20 flex items-center gap-1 rounded-full border border-border bg-background/75 p-1 backdrop-blur-md">
-              {(Object.keys(SHAPES) as ShapeId[]).map((shapeKey) => (
-                <button
-                  key={shapeKey}
-                  type="button"
-                  onClick={() => handleShapeChange(shapeKey)}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    state.shape === shapeKey
-                      ? "bg-white text-background"
-                      : "text-neutral-300 hover:text-white"
-                  }`}
-                >
-                  {SHAPES[shapeKey].label}
-                </button>
-              ))}
-            </div>
+            <Segmented<ShapeId>
+              layout="fit"
+              value={state.shape}
+              onChange={handleShapeChange}
+              options={(Object.keys(SHAPES) as ShapeId[]).map((shapeKey) => ({
+                value: shapeKey,
+                label: SHAPES[shapeKey].label,
+              }))}
+              className="absolute top-2 left-2 z-20 backdrop-blur-md"
+              inactiveClassName="text-neutral-300 hover:text-white"
+            />
 
             {/* Top-right: Reset Position */}
             <button
               type="button"
               onClick={() => setResetDragSignal((n) => n + 1)}
-              className="absolute top-4 right-4 z-20 cursor-pointer rounded-full border border-border bg-background/75 px-3 py-1.5 text-xs font-medium text-neutral-300 backdrop-blur-md transition-colors hover:bg-cell hover:text-white"
+              className="absolute top-2 right-2 z-20 cursor-pointer rounded-full border border-border bg-background/75 px-3 py-1.5 text-xs font-medium text-neutral-300 backdrop-blur-md transition-colors hover:bg-cell hover:text-white"
             >
               Center
             </button>
 
             {/* Bottom-center: Background Switcher */}
-            <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-background/75 p-1 backdrop-blur-md">
-              {(
-                [
-                  { id: "photo", label: "Photo" },
-                  { id: "grid", label: "Refraction Grid" },
-                  { id: "darkStrips", label: "Dark Strips" },
-                  { id: "lightStrips", label: "Light Strips" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setBg(item.id)}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    bg === item.id
-                      ? "bg-white text-background"
-                      : "text-neutral-300 hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                  bg === "custom"
-                    ? "bg-white text-background"
-                    : "text-neutral-300 hover:text-white"
-                }`}
-              >
-                Upload Image
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleCustomImage}
-                className="hidden"
-              />
-            </div>
+            <Segmented<BackgroundId>
+              layout="fit"
+              value={bg}
+              onChange={(nextBg) => {
+                if (nextBg === "custom") {
+                  fileInputRef.current?.click();
+                  return;
+                }
+                setBg(nextBg);
+              }}
+              options={[
+                { value: "photo01", label: "Photo 01" },
+                { value: "photo02", label: "Photo 02" },
+                { value: "grid", label: "Grid" },
+                { value: "checkerboard", label: "Checkerboard" },
+                { value: "darkStrips", label: "Dark Strips" },
+                { value: "lightStrips", label: "Light Strips" },
+                { value: "custom", label: "Upload Image" },
+              ]}
+              className="absolute bottom-2 left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 overflow-x-auto backdrop-blur-md"
+              inactiveClassName="text-neutral-300 hover:text-white"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleCustomImage}
+              className="hidden"
+            />
           </div>
 
           {/* Generated JSX Preview */}
@@ -491,7 +624,7 @@ export function Playground() {
           {/* Preset Controls */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
-              Preset
+              Presets
             </h3>
             <Segmented<GlassTheme>
               value={state.theme}
@@ -510,6 +643,23 @@ export function Playground() {
                 { value: "tinted", label: "Tinted" },
               ]}
             />
+
+            {state.variant !== "tinted" && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs text-neutral-300">Preset Fills</span>
+                <button
+                  type="button"
+                  onClick={() => update("fillsEnabled", !state.fillsEnabled)}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    state.fillsEnabled
+                      ? "bg-white text-background"
+                      : "border border-border bg-dark-grey text-text-muted hover:text-white"
+                  }`}
+                >
+                  {state.fillsEnabled ? "Enabled" : "Off"}
+                </button>
+              </div>
+            )}
 
             {state.variant === "tinted" && (
               <div className="pt-1">
@@ -560,8 +710,43 @@ export function Playground() {
 
           <hr className="border-border" />
 
+          {/* Size Controls */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
+              Size
+            </h3>
+            <Slider
+              label="Width"
+              value={state.width}
+              min={64}
+              max={420}
+              step={4}
+              unit="px"
+              onChange={(v) => update("width", v)}
+            />
+            <Slider
+              label="Height"
+              value={state.height}
+              min={64}
+              max={420}
+              step={4}
+              unit="px"
+              onChange={(v) => update("height", v)}
+            />
+            <Slider
+              label="Radius"
+              value={Math.min(state.radius, maxRadius)}
+              min={0}
+              max={maxRadius}
+              unit="px"
+              onChange={(v) => update("radius", v)}
+            />
+          </div>
+
+          <hr className="border-border" />
+
           {/* Optical Controls */}
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
               Optics
             </h3>
@@ -601,20 +786,12 @@ export function Playground() {
               max={100}
               onChange={(v) => update("splay", v)}
             />
-            <Slider
-              label="Radius"
-              value={Math.min(state.radius, 120)}
-              min={0}
-              max={120}
-              unit="px"
-              onChange={(v) => update("radius", v)}
-            />
           </div>
 
           <hr className="border-border" />
 
           {/* Lighting Controls */}
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
               Lighting
             </h3>
@@ -639,7 +816,7 @@ export function Playground() {
           <hr className="border-border" />
 
           {/* Container Gradient Controls */}
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
                 Container Gradient
@@ -660,7 +837,7 @@ export function Playground() {
             </div>
 
             {state.gradientEnabled && (
-              <div className="space-y-3.5 pt-1">
+              <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-neutral-300">Color</span>
                   <label className="flex cursor-pointer items-center gap-2 font-mono text-text-muted">
