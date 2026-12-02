@@ -291,7 +291,7 @@ export interface LiquidGlassConfig {
   depth?: number;
   /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 */
   dispersion?: number;
-  /** Backdrop blur intensity. @default 6 (80 on "opaque") */
+  /** Backdrop blur intensity. @default 6 (60 on "opaque") */
   frost?: number;
   /** Curve sharpness of the bevel falloff (0-100). @default 20 */
   splay?: number;

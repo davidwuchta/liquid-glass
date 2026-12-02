@@ -79,6 +79,7 @@ function hsvToHex(h: number, s: number, v: number): string {
 interface ColorPickerProps {
   value: string;
   onChange: (hex: string) => void;
+  variant?: "swatch" | "pill";
   active?: boolean;
   conicWhenInactive?: boolean;
   align?: "left" | "right";
@@ -88,6 +89,7 @@ interface ColorPickerProps {
 export function ColorPicker({
   value,
   onChange,
+  variant = "swatch",
   active = false,
   conicWhenInactive = false,
   align = "right",
@@ -212,28 +214,49 @@ export function ColorPicker({
 
   return (
     <div ref={rootRef} className="relative flex items-center">
-      <button
-        type="button"
-        title={title}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`h-6 w-6 cursor-pointer rounded-full transition-all duration-150 ${
-          active || open
-            ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-background"
-            : "opacity-85 hover:scale-105 hover:opacity-100"
-        }`}
-        style={{
-          background: showConic
-            ? "conic-gradient(#ff383c, #ffcc00, #34c759, #0088ff, #cb30e0, #ff383c)"
-            : value,
-        }}
-      />
+      {variant === "pill" ? (
+        <button
+          type="button"
+          title={title}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex cursor-pointer items-center gap-2 rounded-full border bg-background/75 py-1 pr-1.5 pl-3 font-mono text-xs text-white outline-none transition-colors hover:bg-dark-grey ${
+            open ? "border-text-muted" : "border-border"
+          }`}
+        >
+          <span>{value.toUpperCase()}</span>
+          <span
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0 rounded-full border border-white/15"
+            style={{ backgroundColor: value }}
+          />
+        </button>
+      ) : (
+        <button
+          type="button"
+          title={title}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`h-6 w-6 cursor-pointer rounded-full outline-none transition-all duration-150 ${
+            active
+              ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-background"
+              : open
+                ? "scale-105 opacity-100"
+                : "opacity-90 hover:scale-105 hover:opacity-100"
+          }`}
+          style={{
+            background: showConic
+              ? "conic-gradient(#ff383c, #ffcc00, #34c759, #0088ff, #cb30e0, #ff383c)"
+              : value,
+          }}
+        />
+      )}
 
       {open && (
         <div
-          className={`absolute top-full z-40 mt-2.5 w-56 space-y-3 rounded-2xl border border-border bg-cell p-3 shadow-2xl ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
+          className={`absolute top-full z-40 w-56 space-y-3 rounded-2xl border border-border bg-background/75 backdrop-blur-md p-3 shadow-2xl ${
+            variant === "pill" ? "mt-1" : "mt-2.5"
+          } ${align === "right" ? "right-0" : "left-0"}`}
         >
           {/* 2D Saturation / Brightness Pad */}
           <div

@@ -15,6 +15,7 @@ import {
   type ShapeId,
 } from "./playground/config";
 import { PlaygroundCanvas } from "./playground/PlaygroundCanvas";
+import { JsxCodeBlock } from "@/components/JsxCodeBlock";
 import { PlaygroundControls } from "./playground/PlaygroundControls";
 
 export function Playground() {
@@ -129,9 +130,7 @@ export function Playground() {
             onCenter={() => setResetDragSignal((n) => n + 1)}
           />
 
-          <pre className="overflow-x-auto rounded-3xl border border-border bg-cell p-4 font-mono text-xs leading-relaxed text-neutral-300">
-            <code>{jsxSnippet}</code>
-          </pre>
+          <JsxCodeBlock code={jsxSnippet} />
         </div>
 
         <PlaygroundControls

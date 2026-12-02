@@ -82,6 +82,16 @@ export const GRADIENT_BLEND_MODES: readonly GradientBlendMode[] = [
   "overlay",
 ];
 
+export const GRADIENT_BLEND_MODE_OPTIONS = GRADIENT_BLEND_MODES.map((mode) => ({
+  value: mode,
+  label: mode,
+}));
+
+export const TOGGLE_OPTIONS = [
+  { value: "off", label: "Off" },
+  { value: "on", label: "Enabled" },
+] as const;
+
 export interface PlaygroundState {
   theme: GlassTheme;
   variant: GlassVariant;

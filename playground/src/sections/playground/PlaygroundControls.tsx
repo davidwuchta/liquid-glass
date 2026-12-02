@@ -9,14 +9,16 @@ import {
 import { Segmented } from "@/components/Segmented";
 import { Slider } from "@/components/Slider";
 import {
-  GRADIENT_BLEND_MODES,
+  GRADIENT_BLEND_MODE_OPTIONS,
   THEME_OPTIONS,
   TINT_PRESET_KEYS,
   VARIANT_OPTIONS,
+  TOGGLE_OPTIONS,
   type GradientBlendMode,
   type PlaygroundState,
 } from "./config";
 import { ColorPicker } from "@/components/ColorPicker";
+import { Select } from "@/components/Select";
 
 interface PlaygroundControlsProps {
   state: PlaygroundState;
@@ -38,7 +40,7 @@ export function PlaygroundControls({
     <aside className="flex flex-col gap-6 rounded-3xl border border-border bg-cell p-5 lg:col-span-4">
       {/* Preset Controls */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
+        <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
           Presets
         </h3>
         <Segmented<GlassTheme>
@@ -51,28 +53,6 @@ export function PlaygroundControls({
           onChange={onVariantChange}
           options={VARIANT_OPTIONS}
         />
-
-        {/* Fills */}
-        {state.variant !== "tinted" && (
-          <div className="space-y-3">
-            <div className="flex flex-col gap-3">
-              <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
-                Fills
-              </h3>
-              <button
-                type="button"
-                onClick={() => onUpdate("fillsEnabled", !state.fillsEnabled)}
-                className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                  state.fillsEnabled
-                    ? "border border-white bg-white text-background"
-                    : "border border-border bg-background/75 text-text-muted hover:text-white hover:bg-dark-grey"
-                }`}
-              >
-                {state.fillsEnabled ? "Enabled" : "Off"}
-              </button>
-            </div>
-          </div>
-        )}
 
         {state.variant === "tinted" &&
           (() => {
@@ -113,6 +93,20 @@ export function PlaygroundControls({
             );
           })()}
       </div>
+
+      {/* Fills */}
+      {state.variant !== "tinted" && (
+        <div className="space-y-3">
+          <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
+            Fills
+          </h3>
+          <Segmented<"off" | "on">
+            value={state.fillsEnabled ? "on" : "off"}
+            onChange={(v) => onUpdate("fillsEnabled", v === "on")}
+            options={TOGGLE_OPTIONS}
+          />
+        </div>
+      )}
 
       {/* Size Controls */}
       <div className="space-y-3">
@@ -213,42 +207,36 @@ export function PlaygroundControls({
         />
       </div>
 
-      <hr className="border-border" />
-
       {/* Container Gradient Controls */}
       <div className="space-y-3">
-        <div className="flex flex-col gap-3">
-          <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
-            Gradient
-          </h3>
-          <button
-            type="button"
-            onClick={() => onUpdate("gradientEnabled", !state.gradientEnabled)}
-            className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-              state.gradientEnabled
-                ? "bg-white text-background"
-                : "border border-border bg-background/75 text-text-muted hover:text-white hover:bg-dark-grey"
-            }`}
-          >
-            {state.gradientEnabled ? "Enabled" : "Off"}
-          </button>
-        </div>
+        <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
+          Gradient
+        </h3>
+        <Segmented<"off" | "on">
+          value={state.gradientEnabled ? "on" : "off"}
+          onChange={(v) => onUpdate("gradientEnabled", v === "on")}
+          options={TOGGLE_OPTIONS}
+        />
 
         {state.gradientEnabled && (
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between text-xs">
               <span className="text-neutral-300">Color</span>
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-text-muted">
-                  {state.gradientColor}
-                </span>
-                <ColorPicker
-                  value={state.gradientColor}
-                  active
-                  title="Gradient color"
-                  onChange={(hex) => onUpdate("gradientColor", hex)}
-                />
-              </div>
+              <ColorPicker
+                variant="pill"
+                value={state.gradientColor}
+                title="Gradient color"
+                onChange={(hex) => onUpdate("gradientColor", hex)}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-neutral-300">Blend Mode</span>
+              <Select<GradientBlendMode>
+                value={state.gradientBlendMode}
+                options={GRADIENT_BLEND_MODE_OPTIONS}
+                onChange={(mode) => onUpdate("gradientBlendMode", mode)}
+              />
             </div>
 
             <Slider
@@ -275,27 +263,6 @@ export function PlaygroundControls({
               unit="%"
               onChange={(v) => onUpdate("gradientEnd", v)}
             />
-            <label className="block">
-              <span className="mb-1.5 block text-xs text-neutral-300">
-                Blend Mode
-              </span>
-              <select
-                value={state.gradientBlendMode}
-                onChange={(e) =>
-                  onUpdate(
-                    "gradientBlendMode",
-                    e.target.value as GradientBlendMode,
-                  )
-                }
-                className="w-full cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-xs text-white outline-none focus:border-text-muted"
-              >
-                {GRADIENT_BLEND_MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {mode}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         )}
       </div>
