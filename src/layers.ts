@@ -35,8 +35,6 @@ const EMPTY_SHADING: ShadingLayers = {
   rimUrl: "",
 };
 
-const DISP_SCALE = 1.0;
-
 const dispCache = new Map<string, string>();
 const shadingCache = new Map<string, ShadingLayers>();
 
@@ -246,7 +244,6 @@ export function getOrGenerateLayers(
   const bevel = Math.max(1, depth);
   const eps = refCfg.normalEps;
 
-  // --- 1. Half-Resolution Pre-Blurred Displacement Map ---
   let displacementUrl = cachedDisp ?? "";
   if (computeDisp) {
     const dw = Math.max(1, Math.ceil(w * dispScale));
