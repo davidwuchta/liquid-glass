@@ -277,11 +277,11 @@ export type DropShadowOverride =
     };
 
 export interface LiquidGlassConfig {
-  /** Strength of the edge lens displacement (0-100). @default 70 */
+  /** Strength of the edge lens displacement (0-100). @default 70 (0 on "tinted") */
   refraction?: number;
   /** Width of the refracting glass bevel in pixels. @default 30 */
   depth?: number;
-  /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 (0 on "opaque") */
+  /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 (0 on "opaque" and "tinted") */
   dispersion?: number;
   /** Backdrop blur intensity. @default 6 (60 on "opaque") */
   frost?: number;
@@ -338,6 +338,8 @@ export const GLASS_PRESETS: Record<
       fills: [{ color: "rgba(15, 15, 15, 0.95)", blendMode: "normal" }],
     },
     tinted: {
+      refraction: 0,
+      dispersion: 0,
       frost: 6,
       backingColor: "#FFFFFF",
       innerShadow: {
@@ -380,6 +382,8 @@ export const GLASS_PRESETS: Record<
       fills: [{ color: "rgba(240, 240, 240, 0.95)", blendMode: "normal" }],
     },
     tinted: {
+      refraction: 0,
+      dispersion: 0,
       frost: 6,
       backingColor: "#FFFFFF",
       innerShadow: {

@@ -152,6 +152,8 @@ export const INITIAL_STATE: PlaygroundState = {
 
 export function buildJsxSnippet(state: PlaygroundState): string {
   const d = GLASS_CONFIG.defaults;
+  const defaultRefraction =
+    GLASS_PRESETS[state.theme][state.variant].refraction ?? d.refraction;
   const defaultDispersion =
     GLASS_PRESETS[state.theme][state.variant].dispersion ?? d.dispersion;
   const defaultFrost =
@@ -167,7 +169,7 @@ export function buildJsxSnippet(state: PlaygroundState): string {
     lines.push(`  tint="${state.tint}"`);
   }
   lines.push(`  radius={${clampedRadius}}`);
-  if (state.refraction !== d.refraction) {
+  if (state.refraction !== defaultRefraction) {
     lines.push(`  refraction={${state.refraction}}`);
   }
   if (state.depth !== d.depth) lines.push(`  depth={${state.depth}}`);

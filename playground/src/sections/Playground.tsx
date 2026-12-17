@@ -43,6 +43,9 @@ export function Playground() {
       ...prev,
       variant: nextVariant,
       fillsEnabled: nextVariant === "opaque",
+      refraction:
+        GLASS_PRESETS[prev.theme][nextVariant].refraction ??
+        GLASS_CONFIG.defaults.refraction,
       dispersion:
         GLASS_PRESETS[prev.theme][nextVariant].dispersion ??
         GLASS_CONFIG.defaults.dispersion,

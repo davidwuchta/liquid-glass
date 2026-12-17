@@ -39,6 +39,7 @@ export interface GenerateLayersParams {
   lightOpacity: number;
   config: LayerShadingConfig;
   svgBackdrop: boolean;
+  svgDarken: boolean;
 }
 
 const EMPTY_SHADING: ShadingLayers = {
@@ -225,6 +226,7 @@ export function getOrGenerateLayers({
   lightOpacity,
   config,
   svgBackdrop,
+  svgDarken,
 }: GenerateLayersParams): CachedLayers {
   const refCfg = GLASS_CONFIG.refraction;
   const {
@@ -279,7 +281,7 @@ export function getOrGenerateLayers({
     rimCfg.bounceScale,
     rimCfg.exp,
     rimCfg.widthPx,
-    svgBackdrop ? 1 : 0,
+    svgDarken ? 1 : 0,
   ].join("-");
 
   const cachedDisp = needsDisp ? lruGet(dispCache, dispKey) : "";
@@ -382,7 +384,7 @@ export function getOrGenerateLayers({
       return { displacementUrl, ...EMPTY_SHADING };
     }
 
-    if (darkSurface && svgBackdrop) darkSurface.data.fill(255);
+    if (darkSurface && svgDarken) darkSurface.data.fill(255);
 
     const darkData = darkSurface?.data ?? null;
     const brightData = brightSurface?.data ?? null;
@@ -517,7 +519,7 @@ export function getOrGenerateLayers({
 
           if (darkData && darkSub > 0) {
             const dither = ign(x, y) - 0.5;
-            if (svgBackdrop) {
+            if (svgDarken) {
               const val = Math.round(
                 Math.min(255, Math.max(0, (1 - darkSub) * 255 + dither)),
               );

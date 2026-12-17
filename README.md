@@ -19,7 +19,7 @@ Apple-inspired Liquid Glass component for React 19+ with physical edge refractio
 - **Container gradients:** Optional GPU-composited linear gradient overlay with configurable angle, start/end stops, custom multi-stop arrays, and `mix-blend-mode`.
 - **Unified color formats:** Every color prop (`fills`, `gradient`, `tint`, `innerShadow`, `dropShadow`, `backingColor`) accepts hex (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), `rgb()`, and `rgba()`—with an optional `opacity` multiplier on fills and gradients.
 - **Zero styling dependencies:** Self-contained inline styles—works seamlessly with Tailwind CSS, CSS Modules, or plain CSS.
-- **Performance-aware rendering:** Automatically collapses RGB dispersion to a single pass when `dispersion={0}`, skips unused shading canvases, and shares generated maps across instances via an internal LRU cache.
+- **Performance-aware rendering:** Automatically switches to hardware-accelerated CSS `backdrop-filter: blur()` (matching SVG `frost` 1:1) when `refraction={0}`, bypasses backdrop blur, displacement, and darken passes when covered by a 100%-opaque `normal` fill, collapses RGB dispersion to a single pass when `dispersion={0}`, skips unused shading canvases, and shares generated maps across instances via an internal LRU cache.
 - **React 19 & RSC ready:** Native `ref`-as-a-prop forwarding (including cleanup functions) and `"use client"` ESM bundle output.
 
 ---
@@ -119,21 +119,21 @@ export function Example() {
 
 ### Core & Optical Props
 
-| Prop               | Type                              | Default               | Description                                                                                        |
-| :----------------- | :-------------------------------- | :-------------------- | :------------------------------------------------------------------------------------------------- |
-| `theme`            | `"dark" \| "light"`               | `"dark"`              | Preset to calibrate fills, shadows, and rim lighting for dark or light surfaces.                   |
-| `variant`          | `"clear" \| "opaque" \| "tinted"` | `"clear"`             | Preset glass style. Defaults to `"tinted"` when `tint` is passed without `variant`.                |
-| `tint`             | `GlassTintColor \| string`        | `"blue"`              | Built-in tint-colors or custom color (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`). |
-| `radius`           | `number`                          | CSS `border-radius`   | Explicit corner radius in pixels. Omit to control rounding via CSS or Tailwind.                    |
-| `refraction`       | `number`                          | `70`                  | Edge lens displacement strength (`0`–`100`).                                                       |
-| `depth`            | `number`                          | `30`                  | Width of the refracting glass bevel in pixels.                                                     |
-| `dispersion`       | `number`                          | `20`, `0` (on opaque) | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter.                   |
-| `frost`            | `number`                          | `6`, `60` (on opaque) | Backdrop blur intensity.                                                                           |
-| `splay`            | `number`                          | `20`                  | Bevel falloff curve sharpness (`0`–`100`).                                                         |
-| `lightAngle`       | `number`                          | `0`                   | Specular rim and bevel lighting direction in degrees.                                              |
-| `lightOpacity`     | `number`                          | `25`                  | Master brightness of the rim highlight and bevel shading (`0`–`100`).                              |
-| `contentClassName` | `string`                          | `undefined`           | ClassName applied to the inner `z-10` content slot.                                                |
-| `contentStyle`     | `React.CSSProperties`             | `undefined`           | CSS Style applied to the inner `z-10` content slot.                                                |
+| Prop               | Type                              | Default                       | Description                                                                                                                |
+| :----------------- | :-------------------------------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `theme`            | `"dark" \| "light"`               | `"dark"`                      | Preset to calibrate fills, shadows, and rim lighting for dark or light surfaces.                                           |
+| `variant`          | `"clear" \| "opaque" \| "tinted"` | `"clear"`                     | Preset glass style. Defaults to `"tinted"` when `tint` is passed without `variant`.                                        |
+| `tint`             | `GlassTintColor \| string`        | `"blue"`                      | Built-in tint-colors or custom color (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`).                         |
+| `radius`           | `number`                          | CSS `border-radius`           | Explicit corner radius in pixels. Omit to control rounding via CSS or Tailwind.                                            |
+| `refraction`       | `number`                          | `70`, `0` (on tinted)         | Edge lens displacement strength (`0`–`100`). Set to `0` to switch to the faster native CSS `backdrop-filter: blur()` path. |
+| `depth`            | `number`                          | `30`                          | Width of the refracting glass bevel in pixels.                                                                             |
+| `dispersion`       | `number`                          | `20`, `0` (on opaque, tinted) | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter. Automatically clamped to `refraction`.    |
+| `frost`            | `number`                          | `6`, `60` (on opaque)         | Backdrop blur intensity.                                                                                                   |
+| `splay`            | `number`                          | `20`                          | Bevel falloff curve sharpness (`0`–`100`).                                                                                 |
+| `lightAngle`       | `number`                          | `0`                           | Specular rim and bevel lighting direction in degrees.                                                                      |
+| `lightOpacity`     | `number`                          | `25`                          | Master brightness of the rim highlight and bevel shading (`0`–`100`).                                                      |
+| `contentClassName` | `string`                          | `undefined`                   | ClassName applied to the inner `z-10` content slot.                                                                        |
+| `contentStyle`     | `React.CSSProperties`             | `undefined`                   | CSS Style applied to the inner `z-10` content slot.                                                                        |
 
 ### Layer Overrides
 
@@ -283,11 +283,11 @@ export function ModalCard({ children }: { children: React.ReactNode }) {
 
 ## Browser Support
 
-| Browser                            | Rendering Pipeline                                                                                 |
-| :--------------------------------- | :------------------------------------------------------------------------------------------------- |
-| **Chromium** (Chrome, Edge, Brave) | Full SVG `backdrop-filter` pipeline (refraction, RGB dispersion, frost, `plus-darker`).            |
-| **Safari / iOS**                   | `backdrop-filter: blur()` + native CSS `plus-darker` / `plus-lighter` + procedural rim/bevel maps. |
-| **Firefox**                        | `backdrop-filter: blur()` + standard/multiply compositing fallback + procedural rim/bevel maps.    |
+| Browser                            | Rendering Pipeline                                                                                                                                   |
+| :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chromium** (Chrome, Edge, Brave) | Full SVG `backdrop-filter` pipeline (refraction, RGB dispersion, frost, `plus-darker`), with automatic CSS `blur()` fast path when `refraction={0}`. |
+| **Safari / iOS**                   | `backdrop-filter: blur()` + native CSS `plus-darker` / `plus-lighter` + procedural rim/bevel maps.                                                   |
+| **Firefox**                        | `backdrop-filter: blur()` + standard/multiply compositing fallback + procedural rim/bevel maps.                                                      |
 
 ---
 
@@ -295,6 +295,7 @@ export function ModalCard({ children }: { children: React.ReactNode }) {
 
 - **Blend-mode stacking contexts:** Avoid placing `transform`, `opacity < 1`, `z-index`, or `isolation: isolate` on a direct wrapper around `LiquidGlass` when using `clear` or `opaque` variants, as isolated stacking contexts prevent glass fills and shadows from blending with content behind them.
 - **Dynamic corner rounding:** When `radius` is omitted, the internal `ResizeObserver` reads the element's computed `border-radius` (including dynamic Tailwind class or inline style updates) and keeps the outer drop-shadow ring concentric.
+- **Performance on constrained devices:** Pass `refraction={0}` to keep the exact same `frost` blur via Chromium's hardware-accelerated CSS `backdrop-filter: blur()` instead of an SVG filter pass. For solid surfaces, passing a 100%-opaque `normal` fill (e.g. `fills={[{ color: "#0F0F0F" }]}`) skips backdrop filtering, displacement, and darken passes entirely while preserving the specular rim and inner highlights.
 
 ---
 

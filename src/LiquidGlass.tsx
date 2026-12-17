@@ -214,10 +214,24 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     fills,
   } = preset;
 
+  const refCfg = GLASS_CONFIG.refraction;
+  const baseScale =
+    (Math.max(0, resolvedRefraction) / 100) * refCfg.baseScaleFactor;
+  const rawChromaOffset =
+    (Math.max(0, resolvedDispersion) / 100) * refCfg.chromaOffsetFactor;
+  // Clamp dispersion to baseScale so scaleR never goes negative and samples
+  // outside the backdrop-filter bounds (which drops the red channel to black).
+  const chromaOffset = Math.min(rawChromaOffset, baseScale);
+
   const hasSolidBacking = Boolean(resolvedBackingColor);
-  const needsDisplacement =
-    !hasSolidBacking && (resolvedRefraction !== 0 || resolvedDispersion !== 0);
-  const hasDispersion = resolvedDispersion !== 0;
+  const hasOpaqueFill = fills.some((fill) => {
+    if ((fill.blendMode ?? "normal") !== "normal") return false;
+    const parsed = parseColor(fill.color);
+    return parsed !== null && parsed[3] >= 1;
+  });
+  const occludesBackdrop = hasSolidBacking || hasOpaqueFill;
+  const needsDisplacement = !occludesBackdrop && baseScale > 0;
+  const hasDispersion = chromaOffset > 0;
   const hasFrost = resolvedFrost > 0;
 
   // Only re-observe on className / borderRadius changes when radius isn't explicit
@@ -301,13 +315,19 @@ export const LiquidGlass = React.memo(function LiquidGlass({
 
     const svgBackdrop = detectSvgBackdropSupport();
     const cssPlusDarker = detectCssPlusDarkerSupport();
+    // Detached from displacement: use SVG arithmetic plus-darker whenever
+    // SVG backdrop filters are supported and native CSS plus-darker is not.
+    const svgDarken = svgBackdrop && !cssPlusDarker;
+    const effectiveTopDarkenScale = hasOpaqueFill ? 0 : topDarkenScale;
+    const effectiveIsDarkIntensity = hasOpaqueFill ? 0 : isDarkIntensity;
+
     const layerConfig = {
       needsDisplacement,
       bevel: {
         shadeRadiusFactor,
         shadeDepthMin,
         shadeDepthFactor,
-        topDarkenScale,
+        topDarkenScale: effectiveTopDarkenScale,
         topProfileExp,
         topDirExp,
         bottomBrightenScale,
@@ -323,7 +343,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
         },
         dark: {
           depth: isDarkDepth,
-          intensity: isDarkIntensity,
+          intensity: effectiveIsDarkIntensity,
           falloff: isDarkFalloff,
           dirExp: isDarkDirExp,
         },
@@ -365,6 +385,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
         lightOpacity: resolvedLightOpacity,
         config: layerConfig,
         svgBackdrop,
+        svgDarken,
       });
       const clampedRadius = Math.min(computedRadius, w / 2, h / 2);
 
@@ -407,6 +428,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     resolvedSplay,
     resolvedLightAngle,
     resolvedLightOpacity,
+    hasOpaqueFill,
     needsDisplacement,
     shadeRadiusFactor,
     shadeDepthMin,
@@ -452,13 +474,14 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     };
   }, []);
 
-  const refCfg = GLASS_CONFIG.refraction;
   const useSvg = layers?.svgBackdrop ?? false;
   const useCssPlusDarker = layers?.cssPlusDarker ?? false;
+  const useSvgDarken = useSvg && !useCssPlusDarker;
   const fallbackDarkBlend: React.CSSProperties["mixBlendMode"] =
     useCssPlusDarker ? "plus-darker" : "normal";
 
   const hasDarkenLayer =
+    !hasOpaqueFill &&
     Boolean(layers?.darkenUrl) &&
     ((resolvedLightOpacity > 0 && topDarkenScale > 0) || isDarkIntensity > 0);
   const hasBrightenLayer =
@@ -469,32 +492,46 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     Boolean(layers?.rimUrl) && rimCfg.enabled && rimWidthPx > 0;
   const hasDisplacementPass =
     needsDisplacement && Boolean(layers?.displacementUrl);
-  const needsBackdropEffect =
-    !hasSolidBacking && (hasFrost || hasDisplacementPass);
-  const useCssDarken = !useSvg || (!needsBackdropEffect && useCssPlusDarker);
-  const needsMainSvgFilter =
-    needsBackdropEffect || (hasDarkenLayer && !useCssDarken);
+
+  // 1. Blur / Displacement pipeline: use fast native CSS blur whenever
+  //    edge displacement (refraction) is disabled.
+  const useSvgForMain = useSvg && hasDisplacementPass;
+  const needsMainSvgFilter = useSvgForMain;
+
+  // 2. Plus-Darker pipeline (detached): fuse into the main SVG filter when
+  //    already running one, otherwise apply as its own SVG backdrop pass
+  //    (or native CSS plus-darker when supported).
+  const fuseDarkenIntoMainSvg = useSvgForMain && useSvgDarken && hasDarkenLayer;
+  const needsStandaloneDarkenSvg =
+    !fuseDarkenIntoMainSvg && useSvgDarken && hasDarkenLayer;
 
   // Prefer native CSS plus-darker over extra backdrop-filter SVG readbacks
   const needsDsRingSvg = !useCssPlusDarker && dsCfg.ring.enabled;
   const needsTintSvg = !useCssPlusDarker && Boolean(tintHex);
-  const hasAnySvgFilter = needsMainSvgFilter || needsDsRingSvg || needsTintSvg;
+  const hasAnySvgFilter =
+    needsMainSvgFilter ||
+    needsStandaloneDarkenSvg ||
+    needsDsRingSvg ||
+    needsTintSvg;
 
-  const activeFilterId = `lg-${cleanId}-v${layers?.version ?? 0}-${hasSolidBacking ? 1 : 0}-${sanitizeIdPart(resolvedRefraction)}-${sanitizeIdPart(resolvedDispersion)}-${sanitizeIdPart(resolvedFrost)}`;
-  const glassBackdrop = useSvg
-    ? needsMainSvgFilter
-      ? `url(#${activeFilterId})`
-      : undefined
-    : hasSolidBacking || !hasFrost
-      ? undefined
-      : `blur(${resolvedFrost * refCfg.fallbackBlurFactor}px)`;
-
-  const baseScale = (resolvedRefraction / 100) * refCfg.baseScaleFactor;
-  const chromaOffset = (resolvedDispersion / 100) * refCfg.chromaOffsetFactor;
-  const scaleR = (baseScale - chromaOffset).toFixed(2);
+  const scaleRNum = baseScale - chromaOffset;
+  const hasRedDisplacement = scaleRNum > 0;
+  const scaleR = scaleRNum.toFixed(2);
   const scaleG = baseScale.toFixed(2);
   const scaleB = (baseScale + chromaOffset).toFixed(2);
   const stdDev = (resolvedFrost * refCfg.frostStdDevFactor).toFixed(2);
+
+  const activeFilterId = `lg-${cleanId}-v${layers?.version ?? 0}-${occludesBackdrop ? 1 : 0}-${sanitizeIdPart(resolvedRefraction)}-${sanitizeIdPart(resolvedDispersion)}-${sanitizeIdPart(resolvedFrost)}`;
+  const darkenFilterId = `lg-darken-${cleanId}-v${layers?.version ?? 0}`;
+
+  // Match SVG feGaussianBlur stdDeviation 1:1 on the Chromium CSS fast path
+  const glassBackdrop = useSvgForMain
+    ? `url(#${activeFilterId})`
+    : occludesBackdrop || !hasFrost
+      ? undefined
+      : useSvg
+        ? `blur(${stdDev}px)`
+        : `blur(${resolvedFrost * refCfg.fallbackBlurFactor}px)`;
 
   const blurResult = hasFrost ? "blurred" : "SourceGraphic";
   const dispResult = hasDisplacementPass
@@ -523,7 +560,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       {useSvg && layers && hasAnySvgFilter && (
         <svg width="0" height="0" style={SVG_STYLE} aria-hidden="true">
           <defs>
-            {/* Main Glass Filter (3-channel dispersion, single-pass displacement, frost, and/or darken) */}
+            {/* Main Glass Filter (displacement, dispersion, frost, and fused darken) */}
             {needsMainSvgFilter && (
               <filter
                 id={activeFilterId}
@@ -535,7 +572,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                 primitiveUnits="userSpaceOnUse"
                 colorInterpolationFilters="sRGB"
               >
-                {!hasSolidBacking && hasFrost && (
+                {!occludesBackdrop && hasFrost && (
                   <feGaussianBlur
                     in="SourceGraphic"
                     stdDeviation={stdDev}
@@ -557,32 +594,32 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                     />
                     {hasDispersion ? (
                       <>
-                        <feDisplacementMap
-                          in={blurResult}
-                          in2="dispMap"
-                          scale={scaleR}
-                          xChannelSelector="R"
-                          yChannelSelector="G"
-                          result="dispR"
-                        />
+                        {hasRedDisplacement && (
+                          <feDisplacementMap
+                            in={blurResult}
+                            in2="dispMap"
+                            scale={scaleR}
+                            xChannelSelector="R"
+                            yChannelSelector="G"
+                            result="dispR"
+                          />
+                        )}
                         <feColorMatrix
-                          in="dispR"
+                          in={hasRedDisplacement ? "dispR" : blurResult}
                           type="matrix"
                           values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
                           result="r"
                         />
-                        {baseScale !== 0 && (
-                          <feDisplacementMap
-                            in={blurResult}
-                            in2="dispMap"
-                            scale={scaleG}
-                            xChannelSelector="R"
-                            yChannelSelector="G"
-                            result="dispG"
-                          />
-                        )}
+                        <feDisplacementMap
+                          in={blurResult}
+                          in2="dispMap"
+                          scale={scaleG}
+                          xChannelSelector="R"
+                          yChannelSelector="G"
+                          result="dispG"
+                        />
                         <feColorMatrix
-                          in={baseScale !== 0 ? "dispG" : blurResult}
+                          in="dispG"
                           type="matrix"
                           values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
                           result="g"
@@ -617,7 +654,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                   </>
                 )}
 
-                {hasDarkenLayer && !useCssDarken && (
+                {fuseDarkenIntoMainSvg && (
                   <>
                     <feImage
                       x="0"
@@ -629,7 +666,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                       result="darkMap"
                     />
                     <feComposite
-                      in={hasSolidBacking ? "SourceGraphic" : dispResult}
+                      in={occludesBackdrop ? "SourceGraphic" : dispResult}
                       in2="darkMap"
                       operator="arithmetic"
                       k1="0"
@@ -640,6 +677,39 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                     />
                   </>
                 )}
+              </filter>
+            )}
+
+            {/* Standalone Plus-Darker Filter (used on CSS fast-blur path when native CSS plus-darker is unsupported) */}
+            {needsStandaloneDarkenSvg && (
+              <filter
+                id={darkenFilterId}
+                x="0"
+                y="0"
+                width={layers.w}
+                height={layers.h}
+                filterUnits="userSpaceOnUse"
+                primitiveUnits="userSpaceOnUse"
+                colorInterpolationFilters="sRGB"
+              >
+                <feImage
+                  x="0"
+                  y="0"
+                  width={layers.w}
+                  height={layers.h}
+                  href={layers.darkenUrl}
+                  preserveAspectRatio="none"
+                  result="darkMap"
+                />
+                <feComposite
+                  in="SourceGraphic"
+                  in2="darkMap"
+                  operator="arithmetic"
+                  k1="0"
+                  k2="1"
+                  k3="1"
+                  k4="-1"
+                />
               </filter>
             )}
 
@@ -674,7 +744,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       )}
 
       {/* 0B. Solid Backing (Tinted variant: 100% white behind the glass) */}
-      {resolvedBackingColor && (
+      {resolvedBackingColor && !hasOpaqueFill && (
         <div
           style={{
             ...LAYER_BASE_STYLE,
@@ -683,7 +753,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
         />
       )}
 
-      {/* 1. Glass Backdrop (+ True GPU Plus-Darker Pass in Chromium) */}
+      {/* 1. Glass Backdrop (SVG displacement + blur, or fast native CSS blur) */}
       {glassBackdrop && (
         <div
           style={{
@@ -695,14 +765,23 @@ export const LiquidGlass = React.memo(function LiquidGlass({
         />
       )}
 
-      {/* 1A. CSS Top Darkening + Inner Shadow 3 (Non-Chromium or no-backdrop SVG skip) */}
-      {useCssDarken && layers && hasDarkenLayer && (
+      {/* 1A. Top Darkening + Inner Shadow 3 (detached from blur/displacement) */}
+      {layers && hasDarkenLayer && !fuseDarkenIntoMainSvg && (
         <div
-          style={{
-            ...LAYER_BG_STYLE,
-            backgroundImage: `url(${layers.darkenUrl})`,
-            mixBlendMode: fallbackDarkBlend,
-          }}
+          style={
+            useSvgDarken
+              ? {
+                  ...LAYER_BASE_STYLE,
+                  overflow: "hidden",
+                  backdropFilter: `url(#${darkenFilterId})`,
+                  WebkitBackdropFilter: `url(#${darkenFilterId})`,
+                }
+              : {
+                  ...LAYER_BG_STYLE,
+                  backgroundImage: `url(${layers.darkenUrl})`,
+                  mixBlendMode: fallbackDarkBlend,
+                }
+          }
         />
       )}
 
