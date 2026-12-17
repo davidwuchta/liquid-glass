@@ -2,10 +2,12 @@
 
 [![npm version](https://img.shields.io/npm/v/@davidwuchta/liquid-glass)](https://www.npmjs.com/package/@davidwuchta/liquid-glass)
 [![license](https://img.shields.io/npm/l/@davidwuchta/liquid-glass)](./LICENSE)
+[![docs](https://img.shields.io/badge/docs-online-0088FF?style=flat)](https://www.davidwuchta.com/docs/liquid-glass/)
 [![playground](https://img.shields.io/badge/demo-live-FF383C?style=flat)](https://www.davidwuchta.com/projects/liquid-glass/)
 
 Apple-inspired Liquid Glass component for React 19+ with physical edge refraction, RGB chromatic dispersion, specular rim lighting, container gradients, and zero CSS framework dependencies.
 
+**[Read the Documentation →](https://www.davidwuchta.com/docs/liquid-glass/)** <br />
 **[Try the Interactive Demo →](https://www.davidwuchta.com/projects/liquid-glass/)**
 
 ---
@@ -110,6 +112,8 @@ export function Example() {
 ## API Reference
 
 `LiquidGlass` forwards all standard `<div>` props (including `ref`, `className`, and `style`) in addition to the props below.
+
+> For full guides, layer override types, and interactive examples, see the [online documentation](https://www.davidwuchta.com/docs/liquid-glass/).
 
 ### Core & Optical Props
 
