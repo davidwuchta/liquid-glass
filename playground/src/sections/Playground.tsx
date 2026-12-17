@@ -43,6 +43,9 @@ export function Playground() {
       ...prev,
       variant: nextVariant,
       fillsEnabled: nextVariant === "opaque",
+      dispersion:
+        GLASS_PRESETS[prev.theme][nextVariant].dispersion ??
+        GLASS_CONFIG.defaults.dispersion,
       frost:
         GLASS_PRESETS[prev.theme][nextVariant].frost ??
         GLASS_CONFIG.defaults.frost,
@@ -87,7 +90,7 @@ export function Playground() {
   };
 
   return (
-    <section id="playground" className="w-full scroll-mt-10 pt-16 pb-16">
+    <section id="playground" className="w-full scroll-mt-20 pt-16 pb-16">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-white">

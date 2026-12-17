@@ -111,7 +111,7 @@ export function Select<T extends string>({
 
       {open && (
         <div
-          className={`absolute z-40 w-max min-w-full overflow-hidden rounded-2xl border border-border bg-background/75 backdrop-blur-md shadow-2xl ${
+          className={`absolute z-40 w-max min-w-full overflow-hidden rounded-2xl border border-border bg-background/75 shadow-2xl backdrop-blur-md ${
             align === "right" ? "right-0" : "left-0"
           } ${direction === "up" ? "bottom-full mb-1" : "top-full mt-1"}`}
         >
@@ -127,7 +127,7 @@ export function Select<T extends string>({
             ref={listRef}
             role="listbox"
             onScroll={updateScrollShadows}
-            className="max-h-57 space-y-0.5 overflow-y-auto p-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
+            className="max-h-57 space-y-0.5 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {options.map((opt) => {
               const active = opt.value === value;

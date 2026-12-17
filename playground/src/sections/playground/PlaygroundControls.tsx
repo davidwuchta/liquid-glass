@@ -1,24 +1,25 @@
 "use client";
 
+import type React from "react";
 import {
   GLASS_TINT_PRESETS,
   type GlassTheme,
   type GlassTintColor,
   type GlassVariant,
 } from "@davidwuchta/liquid-glass";
+import { ColorPicker } from "@/components/ColorPicker";
 import { Segmented } from "@/components/Segmented";
+import { Select } from "@/components/Select";
 import { Slider } from "@/components/Slider";
 import {
   GRADIENT_BLEND_MODE_OPTIONS,
   THEME_OPTIONS,
   TINT_PRESET_KEYS,
-  VARIANT_OPTIONS,
   TOGGLE_OPTIONS,
+  VARIANT_OPTIONS,
   type GradientBlendMode,
   type PlaygroundState,
 } from "./config";
-import { ColorPicker } from "@/components/ColorPicker";
-import { Select } from "@/components/Select";
 
 interface PlaygroundControlsProps {
   state: PlaygroundState;
@@ -29,20 +30,37 @@ interface PlaygroundControlsProps {
   onVariantChange: (variant: GlassVariant) => void;
 }
 
+function ControlSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-3">
+      <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
 export function PlaygroundControls({
   state,
   onUpdate,
   onVariantChange,
 }: PlaygroundControlsProps) {
   const maxRadius = Math.floor(Math.min(state.width, state.height) / 2);
+  const isCustomTint = !(state.tint in GLASS_TINT_PRESETS);
+  const resolvedTintHex = isCustomTint
+    ? state.tint
+    : GLASS_TINT_PRESETS[state.tint as GlassTintColor];
 
   return (
     <aside className="flex flex-col gap-6 rounded-3xl border border-border bg-cell p-5 lg:col-span-4">
-      {/* Preset Controls */}
-      <div className="space-y-3">
-        <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
-          Presets
-        </h3>
+      <ControlSection title="Presets">
         <Segmented<GlassTheme>
           value={state.theme}
           onChange={(v) => onUpdate("theme", v)}
@@ -54,65 +72,49 @@ export function PlaygroundControls({
           options={VARIANT_OPTIONS}
         />
 
-        {state.variant === "tinted" &&
-          (() => {
-            const isCustomTint = !(state.tint in GLASS_TINT_PRESETS);
-            const resolvedHex = isCustomTint
-              ? state.tint
-              : GLASS_TINT_PRESETS[state.tint as GlassTintColor];
-
-            return (
-              <div className="flex items-center justify-between gap-1 rounded-full border border-border bg-background/75 p-1.5">
-                {TINT_PRESET_KEYS.map((presetKey) => {
-                  const hex = GLASS_TINT_PRESETS[presetKey];
-                  const active = state.tint === presetKey;
-                  return (
-                    <button
-                      key={presetKey}
-                      type="button"
-                      title={presetKey}
-                      onClick={() => onUpdate("tint", presetKey)}
-                      className={`h-6 w-6 cursor-pointer rounded-full transition-all duration-150 ${
-                        active
-                          ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-background"
-                          : "opacity-85 hover:scale-105 hover:opacity-100"
-                      }`}
-                      style={{ backgroundColor: hex }}
-                    />
-                  );
-                })}
-
-                <ColorPicker
-                  value={resolvedHex}
-                  active={isCustomTint}
-                  conicWhenInactive
-                  title="Custom tint color"
-                  onChange={(hex) => onUpdate("tint", hex)}
+        {state.variant === "tinted" && (
+          <div className="flex items-center justify-between gap-1 rounded-full border border-border bg-background/75 p-1.5">
+            {TINT_PRESET_KEYS.map((presetKey) => {
+              const hex = GLASS_TINT_PRESETS[presetKey];
+              const active = state.tint === presetKey;
+              return (
+                <button
+                  key={presetKey}
+                  type="button"
+                  title={presetKey}
+                  onClick={() => onUpdate("tint", presetKey)}
+                  className={`h-6 w-6 cursor-pointer rounded-full transition-all duration-150 ${
+                    active
+                      ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-background"
+                      : "opacity-85 hover:scale-105 hover:opacity-100"
+                  }`}
+                  style={{ backgroundColor: hex }}
                 />
-              </div>
-            );
-          })()}
-      </div>
+              );
+            })}
 
-      {/* Fills */}
+            <ColorPicker
+              value={resolvedTintHex}
+              active={isCustomTint}
+              conicWhenInactive
+              title="Custom tint color"
+              onChange={(hex) => onUpdate("tint", hex)}
+            />
+          </div>
+        )}
+      </ControlSection>
+
       {state.variant !== "tinted" && (
-        <div className="space-y-3">
-          <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
-            Fills
-          </h3>
+        <ControlSection title="Fills">
           <Segmented<"off" | "on">
             value={state.fillsEnabled ? "on" : "off"}
             onChange={(v) => onUpdate("fillsEnabled", v === "on")}
             options={TOGGLE_OPTIONS}
           />
-        </div>
+        </ControlSection>
       )}
 
-      {/* Size Controls */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
-          Size
-        </h3>
+      <ControlSection title="Size">
         <Slider
           label="Width"
           value={state.width}
@@ -139,13 +141,9 @@ export function PlaygroundControls({
           unit="px"
           onChange={(v) => onUpdate("radius", v)}
         />
-      </div>
+      </ControlSection>
 
-      {/* Optical Controls */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
-          Optics
-        </h3>
+      <ControlSection title="Optics">
         <Slider
           label="Refraction"
           value={state.refraction}
@@ -182,13 +180,9 @@ export function PlaygroundControls({
           max={100}
           onChange={(v) => onUpdate("splay", v)}
         />
-      </div>
+      </ControlSection>
 
-      {/* Lighting Controls */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-bold tracking-wider text-text-muted uppercase border-b border-border pb-1">
-          Lighting
-        </h3>
+      <ControlSection title="Lighting">
         <Slider
           label="Light Angle"
           value={state.lightAngle}
@@ -205,13 +199,9 @@ export function PlaygroundControls({
           unit="%"
           onChange={(v) => onUpdate("lightOpacity", v)}
         />
-      </div>
+      </ControlSection>
 
-      {/* Container Gradient Controls */}
-      <div className="space-y-3">
-        <h3 className="border-b border-border pb-1 text-xs font-bold tracking-wider text-text-muted uppercase">
-          Gradient
-        </h3>
+      <ControlSection title="Gradient">
         <Segmented<"off" | "on">
           value={state.gradientEnabled ? "on" : "off"}
           onChange={(v) => onUpdate("gradientEnabled", v === "on")}
@@ -266,7 +256,7 @@ export function PlaygroundControls({
             />
           </div>
         )}
-      </div>
+      </ControlSection>
     </aside>
   );
 }

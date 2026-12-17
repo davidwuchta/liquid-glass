@@ -39,6 +39,8 @@ npm install github:davidwuchta/liquid-glass
 ```
 
 > **Peer dependencies:** Requires `react >= 19` and `react-dom >= 19`.
+>
+> **Using `v0.3.x`?** If your project still uses the legacy dual-ring `dropShadow` (`sides` / `all`), install `npm install @davidwuchta/liquid-glass@0.3.0` or see [Upgrading from v0.3.x](#upgrading-from-v03x) below.
 
 ---
 
@@ -125,7 +127,7 @@ export function Example() {
 | `radius`           | `number`                          | CSS `border-radius`   | Explicit corner radius in pixels. Omit to control rounding via CSS or Tailwind.                    |
 | `refraction`       | `number`                          | `70`                  | Edge lens displacement strength (`0`–`100`).                                                       |
 | `depth`            | `number`                          | `30`                  | Width of the refracting glass bevel in pixels.                                                     |
-| `dispersion`       | `number`                          | `20`                  | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter.                   |
+| `dispersion`       | `number`                          | `20`, `0` (on opaque) | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter.                   |
 | `frost`            | `number`                          | `6`, `60` (on opaque) | Backdrop blur intensity.                                                                           |
 | `splay`            | `number`                          | `20`                  | Bevel falloff curve sharpness (`0`–`100`).                                                         |
 | `lightAngle`       | `number`                          | `0`                   | Specular rim and bevel lighting direction in degrees.                                              |
@@ -140,7 +142,7 @@ Every visual layer can be fine-tuned, toggled via the `enabled` prop, or disable
 | Prop           | Merge Behavior | Description                                                                                                                                                        |
 | :------------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `innerShadow`  | Deep merge     | Customizes `light` (top/bottom `plus-lighter`) and `dark` (top `plus-darker`). Accepts hex/`rgb()`/`rgba()` `color` or numeric `intensity`.                        |
-| `dropShadow`   | Deep merge     | Customizes `sides`, `all` outer rings (hex/`rgb()`/`rgba()` `color` or `intensity`), and CSS `ambient` box-shadow.                                                 |
+| `dropShadow`   | Deep merge     | Customizes the 1px outer `ring` (hex/`rgb()`/`rgba()` `color` or `intensity`) and CSS `ambient` box-shadow.                                                        |
 | `bevel`        | Shallow merge  | Controls bevel shading depth, radius scaling, and directional falloff exponents.                                                                                   |
 | `rim`          | Shallow merge  | Controls 1px specular rim `primaryScale`, `bounceScale`, `exp`, and `widthPx`.                                                                                     |
 | `gradient`     | Shallow merge  | Optional linear gradient overlay rendered above body fills and below inner shadows/rim. Disabled by default; pass `{}` for default sheen.                          |
@@ -213,7 +215,7 @@ export function CustomGlass() {
         dark: false,
       }}
       dropShadow={{
-        all: false,
+        ring: false,
         ambient: "0px 12px 24px 0px rgba(0, 0, 0, 0.15)",
       }}
       rim={{
@@ -251,7 +253,7 @@ const modalGlass: LiquidGlassConfig = {
   dispersion: 0,
   innerShadow: { dark: false },
   dropShadow: {
-    all: false,
+    ring: false,
     ambient: "0px 20px 40px 0px rgba(0, 0, 0, 0.2)",
   },
   gradient: {
@@ -292,7 +294,17 @@ export function ModalCard({ children }: { children: React.ReactNode }) {
 ## Usage Notes
 
 - **Blend-mode stacking contexts:** Avoid placing `transform`, `opacity < 1`, `z-index`, or `isolation: isolate` on a direct wrapper around `LiquidGlass` when using `clear` or `opaque` variants, as isolated stacking contexts prevent glass fills and shadows from blending with content behind them.
-- **Dynamic corner rounding:** When `radius` is omitted, the internal `ResizeObserver` reads the element's computed `border-radius` (including dynamic Tailwind class or inline style updates) and keeps outer drop-shadow rings concentric.
+- **Dynamic corner rounding:** When `radius` is omitted, the internal `ResizeObserver` reads the element's computed `border-radius` (including dynamic Tailwind class or inline style updates) and keeps the outer drop-shadow ring concentric.
+
+---
+
+## Upgrading from v0.3.x
+
+- **Unified `dropShadow.ring`:** `dropShadow.sides` and `dropShadow.all` were merged into a single 1px outer `dropShadow.ring` in `v0.4.0`.
+  - **v0.4.0+:** `dropShadow={{ ring: false }}` or `dropShadow={{ ring: { color: "#CCCCCC", widthPx: 1 } }}`
+  - **v0.3.x:** `dropShadow={{ sides: { intensity: 0.092 }, all: false }}`
+- **`opaque` dispersion default:** `variant="opaque"` now defaults to `dispersion={0}` instead of `20` for faster single-pass rendering. Pass `dispersion={20}` explicitly if you want chromatic fringing on opaque glass.
+- **Staying on v0.3.x:** Pin the previous release with `npm install @davidwuchta/liquid-glass@0.3.0`.
 
 ---
 

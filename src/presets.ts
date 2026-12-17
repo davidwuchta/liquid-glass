@@ -115,8 +115,7 @@ export function parseColor(
   return null;
 }
 
-/** Resolves hex or `rgb()`/`rgba()` colors with an optional `0`–`1` opacity multiplier into a CSS color string. */
-export function resolveColor(color: string, opacity?: number): string {
+function resolveColor(color: string, opacity?: number): string {
   if (opacity === undefined) return color;
   const clamped = Math.min(1, Math.max(0, opacity));
   const parsed = parseColor(color);
@@ -132,18 +131,18 @@ function colorToLuma(color: string): number {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }
 
-// Calibrated to Figma's 1px integer Plus-Darker drop shadow rings (#CCCCCC -> 0.1, #D0D0D0 -> 0.092, #E8E8E8 -> 0.045)
-export function hexToDropShadowIntensity(color: string): number {
+// Calibrated to Figma's 1px integer Plus-Darker drop shadow ring (#CCCCCC -> 0.1, #D0D0D0 -> 0.092, #E8E8E8 -> 0.045)
+function hexToDropShadowIntensity(color: string): number {
   return Number(((1 - colorToLuma(color)) / 2).toFixed(4));
 }
 
 // Calibrated to Figma's Plus-Lighter inner shadows (#1A1A1A -> 0.08, #282828 -> 0.123)
-export function hexToInnerShadowLightIntensity(color: string): number {
+function hexToInnerShadowLightIntensity(color: string): number {
   return Number((colorToLuma(color) * (0.08 / (26 / 255))).toFixed(4));
 }
 
 // Calibrated to Figma's Plus-Darker top inner shadow (#E6E6E6 -> 0.025)
-export function hexToInnerShadowDarkIntensity(color: string): number {
+function hexToInnerShadowDarkIntensity(color: string): number {
   return Number(((1 - colorToLuma(color)) * (0.025 / (25 / 255))).toFixed(4));
 }
 
@@ -169,7 +168,6 @@ export const GLASS_CONFIG = {
     frostStdDevFactor: 0.35,
     fallbackBlurFactor: 0.5,
     dispMapBlurStdDev: 2.2,
-    normalEps: 0.25,
     shoulderThreshold: 0.8,
   },
   bevel: {
@@ -206,17 +204,12 @@ export const GLASS_CONFIG = {
     widthPx: 1,
   },
   dropShadow: {
-    // DS 1 & 2: x: ±1.25, y: 0, blur: 0, spread: -0.75 (#D0D0D0, Plus darker)
-    sides: {
-      widthPx: 1,
-      intensity: 0.092,
-    },
-    // DS 3: x: 0, y: 0, blur: 0, spread: 0.5 (#CCCCCC, Plus darker)
-    all: {
+    // Unified 1px outer ring (#CCCCCC, Plus darker)
+    ring: {
       widthPx: 1,
       intensity: 0.1,
     },
-    // DS 4: x: 0, y: 8, blur: 15, spread: 0 (#000000 4%, Normal)
+    // Ambient drop shadow: x: 0, y: 8, blur: 15, spread: 0 (#000000 4%, Normal)
     ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.04)",
   },
   gradient: {
@@ -270,7 +263,7 @@ export type DropShadowRingOverride =
       enabled?: boolean;
       widthPx?: number;
       intensity?: number;
-      /** Hex or `rgb()`/`rgba()` color (Plus darker), e.g. `"#D0D0D0"` or `"rgb(208, 208, 208)"`. Ignored if `intensity` is also set. */
+      /** Hex or `rgb()`/`rgba()` color (Plus darker), e.g. `"#CCCCCC"` or `"rgb(204, 204, 204)"`. Ignored if `intensity` is also set. */
       color?: string;
     };
 
@@ -278,8 +271,7 @@ export type DropShadowOverride =
   | false
   | {
       enabled?: boolean;
-      sides?: DropShadowRingOverride;
-      all?: DropShadowRingOverride;
+      ring?: DropShadowRingOverride;
       /** CSS box-shadow string, or `false` to disable. */
       ambient?: string | false;
     };
@@ -289,7 +281,7 @@ export interface LiquidGlassConfig {
   refraction?: number;
   /** Width of the refracting glass bevel in pixels. @default 30 */
   depth?: number;
-  /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 */
+  /** RGB chromatic aberration spread at the edges (0 disables multi-channel dispersion). @default 20 (0 on "opaque") */
   dispersion?: number;
   /** Backdrop blur intensity. @default 6 (60 on "opaque") */
   frost?: number;
@@ -307,7 +299,7 @@ export interface LiquidGlassConfig {
   innerShadow?: InnerShadowOverride;
   /** Specular rim highlight overrides, or `false` to disable. */
   rim?: RimOverride;
-  /** Drop shadow overrides (`sides`, `all`, and `ambient`), deep-merged with the active preset, or `false` to disable all. */
+  /** Drop shadow overrides (`ring` and `ambient`), deep-merged with the active preset, or `false` to disable all. */
   dropShadow?: DropShadowOverride;
   /** Container gradient overlay (e.g. subtle top sheen), or `false` to disable. */
   gradient?: GradientOverride;
@@ -325,8 +317,7 @@ export const GLASS_PRESETS: Record<
         light: { intensity: 0.08 },
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: { intensity: 0.1 }, // #CCCCCC
+        ring: { intensity: 0.1 }, // #CCCCCC
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.04)",
       },
       fills: [
@@ -334,14 +325,14 @@ export const GLASS_PRESETS: Record<
       ],
     },
     opaque: {
+      dispersion: 0,
       frost: 60,
       innerShadow: {
         light: { intensity: 0.08 },
         dark: false,
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: { intensity: 0.1 }, // #CCCCCC
+        ring: { intensity: 0.1 }, // #CCCCCC
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.04)",
       },
       fills: [{ color: "rgba(15, 15, 15, 0.95)", blendMode: "normal" }],
@@ -353,8 +344,7 @@ export const GLASS_PRESETS: Record<
         light: { intensity: 0.08 },
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: false,
+        ring: { intensity: 0.092 }, // #D0D0D0
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.04)",
       },
       fills: [],
@@ -366,8 +356,7 @@ export const GLASS_PRESETS: Record<
         light: { intensity: 0.123 },
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: { intensity: 0.045 }, // #E8E8E8
+        ring: { intensity: 0.06 },
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.02)",
       },
       fills: [
@@ -378,14 +367,14 @@ export const GLASS_PRESETS: Record<
       ],
     },
     opaque: {
+      dispersion: 0,
       frost: 60,
       innerShadow: {
         light: { intensity: 0.123 },
         dark: false,
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: { intensity: 0.045 }, // #E8E8E8
+        ring: { intensity: 0.06 },
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.02)",
       },
       fills: [{ color: "rgba(240, 240, 240, 0.95)", blendMode: "normal" }],
@@ -397,13 +386,32 @@ export const GLASS_PRESETS: Record<
         light: { intensity: 0.123 },
       },
       dropShadow: {
-        sides: { intensity: 0.092 }, // #D0D0D0
-        all: false,
+        ring: { intensity: 0.06 },
         ambient: "0px 8px 15px 0px rgba(0, 0, 0, 0.02)",
       },
       fills: [],
     },
   },
+};
+
+const DEFAULT_RIM = { enabled: true, ...GLASS_CONFIG.rim };
+
+const DISABLED_GRADIENT = {
+  enabled: false,
+  backgroundImage: undefined as string | undefined,
+  blendMode: GLASS_CONFIG.gradient.blendMode,
+};
+
+const DISABLED_RING = { enabled: false, widthPx: 0, intensity: 0 };
+
+const DISABLED_DROP_SHADOW = {
+  ring: DISABLED_RING,
+  ambient: undefined as string | undefined,
+};
+
+const DISABLED_INNER_SHADOW = {
+  light: { ...GLASS_CONFIG.innerShadow.light, intensity: 0 },
+  dark: { ...GLASS_CONFIG.innerShadow.dark, intensity: 0 },
 };
 
 function isLayerEnabled(
@@ -430,14 +438,23 @@ function formatStopPosition(position: number | string): string {
   return typeof position === "number" ? `${position}%` : position;
 }
 
-function resolveGradient(base?: GradientOverride, override?: GradientOverride) {
-  if (!isGradientEnabled(base, override)) {
-    return {
-      enabled: false,
-      backgroundImage: undefined as string | undefined,
-      blendMode: GLASS_CONFIG.gradient.blendMode,
-    };
+function resolveIntensity(
+  defaultIntensity: number,
+  baseObj: { intensity?: number; color?: string } | undefined,
+  overrideObj: { intensity?: number; color?: string } | undefined,
+  colorToIntensity: (color: string) => number,
+): number {
+  if (overrideObj?.intensity !== undefined) return overrideObj.intensity;
+  if (overrideObj?.color !== undefined) {
+    return colorToIntensity(overrideObj.color);
   }
+  if (baseObj?.intensity !== undefined) return baseObj.intensity;
+  if (baseObj?.color !== undefined) return colorToIntensity(baseObj.color);
+  return defaultIntensity;
+}
+
+function resolveGradient(base?: GradientOverride, override?: GradientOverride) {
+  if (!isGradientEnabled(base, override)) return DISABLED_GRADIENT;
 
   const baseObj = base || undefined;
   const overrideObj = override || undefined;
@@ -495,6 +512,7 @@ function resolveGradient(base?: GradientOverride, override?: GradientOverride) {
 }
 
 function resolveBevel(base?: BevelOverride, override?: BevelOverride) {
+  if (base === undefined && override === undefined) return GLASS_CONFIG.bevel;
   const enabled = isLayerEnabled(base, override);
   const merged = {
     ...GLASS_CONFIG.bevel,
@@ -514,67 +532,26 @@ function resolveBevel(base?: BevelOverride, override?: BevelOverride) {
   };
 }
 
-function resolveInnerShadowLight(
-  base?: InnerShadowLightOverride,
-  override?: InnerShadowLightOverride,
+function resolveInnerShadowLayer(
+  defaults: typeof GLASS_CONFIG.innerShadow.light,
+  base: InnerShadowLightOverride | InnerShadowDarkOverride | undefined,
+  override: InnerShadowLightOverride | InnerShadowDarkOverride | undefined,
+  colorToIntensity: (color: string) => number,
 ) {
   const enabled = isLayerEnabled(base, override);
   const baseObj = base || undefined;
   const overrideObj = override || undefined;
-  const merged = {
-    ...GLASS_CONFIG.innerShadow.light,
-    ...baseObj,
-    ...overrideObj,
-  };
-  let intensity = merged.intensity;
-  if (
-    overrideObj?.intensity === undefined &&
-    overrideObj?.color !== undefined
-  ) {
-    intensity = hexToInnerShadowLightIntensity(overrideObj.color);
-  } else if (
-    overrideObj?.intensity === undefined &&
-    baseObj?.intensity === undefined &&
-    baseObj?.color !== undefined
-  ) {
-    intensity = hexToInnerShadowLightIntensity(baseObj.color);
-  }
+  const merged = { ...defaults, ...baseObj, ...overrideObj };
   return {
     depth: merged.depth,
-    intensity: enabled ? intensity : 0,
-    falloff: merged.falloff,
-    dirExp: merged.dirExp,
-  };
-}
-
-function resolveInnerShadowDark(
-  base?: InnerShadowDarkOverride,
-  override?: InnerShadowDarkOverride,
-) {
-  const enabled = isLayerEnabled(base, override);
-  const baseObj = base || undefined;
-  const overrideObj = override || undefined;
-  const merged = {
-    ...GLASS_CONFIG.innerShadow.dark,
-    ...baseObj,
-    ...overrideObj,
-  };
-  let intensity = merged.intensity;
-  if (
-    overrideObj?.intensity === undefined &&
-    overrideObj?.color !== undefined
-  ) {
-    intensity = hexToInnerShadowDarkIntensity(overrideObj.color);
-  } else if (
-    overrideObj?.intensity === undefined &&
-    baseObj?.intensity === undefined &&
-    baseObj?.color !== undefined
-  ) {
-    intensity = hexToInnerShadowDarkIntensity(baseObj.color);
-  }
-  return {
-    depth: merged.depth,
-    intensity: enabled ? intensity : 0,
+    intensity: enabled
+      ? resolveIntensity(
+          defaults.intensity,
+          baseObj,
+          overrideObj,
+          colorToIntensity,
+        )
+      : 0,
     falloff: merged.falloff,
     dirExp: merged.dirExp,
   };
@@ -584,21 +561,27 @@ function resolveInnerShadow(
   base?: InnerShadowOverride,
   override?: InnerShadowOverride,
 ) {
-  if (!isLayerEnabled(base, override)) {
-    return {
-      light: { ...GLASS_CONFIG.innerShadow.light, intensity: 0 },
-      dark: { ...GLASS_CONFIG.innerShadow.dark, intensity: 0 },
-    };
-  }
+  if (!isLayerEnabled(base, override)) return DISABLED_INNER_SHADOW;
   const baseObj = base || undefined;
   const overrideObj = override || undefined;
   return {
-    light: resolveInnerShadowLight(baseObj?.light, overrideObj?.light),
-    dark: resolveInnerShadowDark(baseObj?.dark, overrideObj?.dark),
+    light: resolveInnerShadowLayer(
+      GLASS_CONFIG.innerShadow.light,
+      baseObj?.light,
+      overrideObj?.light,
+      hexToInnerShadowLightIntensity,
+    ),
+    dark: resolveInnerShadowLayer(
+      GLASS_CONFIG.innerShadow.dark,
+      baseObj?.dark,
+      overrideObj?.dark,
+      hexToInnerShadowDarkIntensity,
+    ),
   };
 }
 
 function resolveRim(base?: RimOverride, override?: RimOverride) {
+  if (base === undefined && override === undefined) return DEFAULT_RIM;
   const enabled = isLayerEnabled(base, override);
   const merged = {
     ...GLASS_CONFIG.rim,
@@ -619,30 +602,20 @@ function resolveDropShadowRing(
   base?: DropShadowRingOverride,
   override?: DropShadowRingOverride,
 ) {
-  const enabled = isLayerEnabled(base, override);
+  if (!isLayerEnabled(base, override)) return DISABLED_RING;
   const baseObj = base || undefined;
   const overrideObj = override || undefined;
-
   const widthPx = overrideObj?.widthPx ?? baseObj?.widthPx ?? defaults.widthPx;
-  let intensity =
-    overrideObj?.intensity ?? baseObj?.intensity ?? defaults.intensity;
-  if (
-    overrideObj?.intensity === undefined &&
-    overrideObj?.color !== undefined
-  ) {
-    intensity = hexToDropShadowIntensity(overrideObj.color);
-  } else if (
-    overrideObj?.intensity === undefined &&
-    baseObj?.intensity === undefined &&
-    baseObj?.color !== undefined
-  ) {
-    intensity = hexToDropShadowIntensity(baseObj.color);
-  }
-
+  const intensity = resolveIntensity(
+    defaults.intensity,
+    baseObj,
+    overrideObj,
+    hexToDropShadowIntensity,
+  );
   return {
-    enabled: enabled && intensity > 0 && widthPx > 0,
-    widthPx: enabled ? widthPx : 0,
-    intensity: enabled ? intensity : 0,
+    enabled: intensity > 0 && widthPx > 0,
+    widthPx,
+    intensity,
   };
 }
 
@@ -650,13 +623,7 @@ function resolveDropShadow(
   base?: DropShadowOverride,
   override?: DropShadowOverride,
 ) {
-  if (!isLayerEnabled(base, override)) {
-    return {
-      sides: { enabled: false, widthPx: 0, intensity: 0 },
-      all: { enabled: false, widthPx: 0, intensity: 0 },
-      ambient: undefined as string | undefined,
-    };
-  }
+  if (!isLayerEnabled(base, override)) return DISABLED_DROP_SHADOW;
 
   const baseObj = base || undefined;
   const overrideObj = override || undefined;
@@ -673,15 +640,10 @@ function resolveDropShadow(
   }
 
   return {
-    sides: resolveDropShadowRing(
-      GLASS_CONFIG.dropShadow.sides,
-      baseObj?.sides,
-      overrideObj?.sides,
-    ),
-    all: resolveDropShadowRing(
-      GLASS_CONFIG.dropShadow.all,
-      baseObj?.all,
-      overrideObj?.all,
+    ring: resolveDropShadowRing(
+      GLASS_CONFIG.dropShadow.ring,
+      baseObj?.ring,
+      overrideObj?.ring,
     ),
     ambient,
   };

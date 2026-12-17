@@ -11,6 +11,8 @@ import {
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+const POSITION_RE = /\b(absolute|fixed|sticky)\b/;
+
 interface PillRect {
   left: number;
   right: number;
@@ -119,9 +121,7 @@ export function Segmented<T extends string>({
       ? "grid grid-flow-col auto-cols-fr"
       : "flex flex-nowrap items-center";
 
-  const positionClass = /\b(absolute|fixed|sticky)\b/.test(className)
-    ? ""
-    : "relative";
+  const positionClass = POSITION_RE.test(className) ? "" : "relative";
 
   return (
     <div

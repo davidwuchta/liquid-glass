@@ -1,12 +1,12 @@
 "use client";
 
 import React, {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
-  useCallback,
 } from "react";
 import {
   detectCssPlusDarkerSupport,
@@ -78,6 +78,59 @@ function sanitizeIdPart(value: number | string): string {
 function plusDarkerGray(intensity: number): string {
   const v = Math.round(Math.max(0, Math.min(1, 1 - intensity)) * 255);
   return `rgb(${v}, ${v}, ${v})`;
+}
+
+function PlusDarkerFilter({
+  id,
+  r,
+  g = r,
+  b = r,
+}: {
+  id: string;
+  r: number;
+  g?: number;
+  b?: number;
+}) {
+  return (
+    <filter id={id} colorInterpolationFilters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="1" intercept={-r} />
+        <feFuncG type="linear" slope="1" intercept={-g} />
+        <feFuncB type="linear" slope="1" intercept={-b} />
+      </feComponentTransfer>
+    </filter>
+  );
+}
+
+function getOuterRingStyle(
+  radius: number,
+  widthPx: number,
+  intensity: number,
+  filterId: string,
+  useCssPlusDarker: boolean,
+  useSvg: boolean,
+): React.CSSProperties {
+  return {
+    ...RING_BASE_STYLE,
+    ...RING_MASK_STYLE,
+    inset: `-${widthPx}px`,
+    padding: `${widthPx}px`,
+    borderRadius: radius > 0 ? `${radius + widthPx}px` : "0px",
+    ...(useCssPlusDarker
+      ? {
+          backgroundColor: plusDarkerGray(intensity),
+          mixBlendMode: "plus-darker",
+        }
+      : useSvg
+        ? {
+            backdropFilter: `url(#${filterId})`,
+            WebkitBackdropFilter: `url(#${filterId})`,
+          }
+        : {
+            backgroundColor: `rgba(0, 0, 0, ${intensity})`,
+            mixBlendMode: "normal",
+          }),
+  };
 }
 
 export interface LiquidGlassProps
@@ -210,14 +263,13 @@ export const LiquidGlass = React.memo(function LiquidGlass({
   const [tintR, tintG, tintB] = (tintHex ? parseColor(tintHex) : null) ?? [
     0, 136, 255,
   ];
-  const tintSubR = (1 - tintR / 255).toFixed(4);
-  const tintSubG = (1 - tintG / 255).toFixed(4);
-  const tintSubB = (1 - tintB / 255).toFixed(4);
+  const tintSubR = Number((1 - tintR / 255).toFixed(4));
+  const tintSubG = Number((1 - tintG / 255).toFixed(4));
+  const tintSubB = Number((1 - tintB / 255).toFixed(4));
 
   const rawId = useId();
   const cleanId = rawId.replace(/:/g, "");
-  const dsSidesFilterId = `lg-ds-sides-${cleanId}-${sanitizeIdPart(dsCfg.sides.intensity)}`;
-  const dsAllFilterId = `lg-ds-all-${cleanId}-${sanitizeIdPart(dsCfg.all.intensity)}`;
+  const dsRingFilterId = `lg-ds-ring-${cleanId}-${sanitizeIdPart(dsCfg.ring.intensity)}`;
   const tintFilterId = tintHex
     ? `lg-tint-${cleanId}-${sanitizeIdPart(tintHex)}`
     : "";
@@ -303,17 +355,17 @@ export const LiquidGlass = React.memo(function LiquidGlass({
       }
       lastSizeRef.current = { w, h, r: computedRadius };
 
-      const generated = getOrGenerateLayers(
+      const generated = getOrGenerateLayers({
         w,
         h,
-        computedRadius,
-        resolvedDepth,
-        resolvedSplay,
-        resolvedLightAngle,
-        resolvedLightOpacity,
-        layerConfig,
+        radius: computedRadius,
+        depth: resolvedDepth,
+        splay: resolvedSplay,
+        lightAngle: resolvedLightAngle,
+        lightOpacity: resolvedLightOpacity,
+        config: layerConfig,
         svgBackdrop,
-      );
+      });
       const clampedRadius = Math.min(computedRadius, w / 2, h / 2);
 
       setLayers((prev) => {
@@ -424,11 +476,9 @@ export const LiquidGlass = React.memo(function LiquidGlass({
     needsBackdropEffect || (hasDarkenLayer && !useCssDarken);
 
   // Prefer native CSS plus-darker over extra backdrop-filter SVG readbacks
-  const needsDsAllSvg = !useCssPlusDarker && dsCfg.all.enabled;
-  const needsDsSidesSvg = !useCssPlusDarker && dsCfg.sides.enabled;
+  const needsDsRingSvg = !useCssPlusDarker && dsCfg.ring.enabled;
   const needsTintSvg = !useCssPlusDarker && Boolean(tintHex);
-  const hasAnySvgFilter =
-    needsMainSvgFilter || needsDsAllSvg || needsDsSidesSvg || needsTintSvg;
+  const hasAnySvgFilter = needsMainSvgFilter || needsDsRingSvg || needsTintSvg;
 
   const activeFilterId = `lg-${cleanId}-v${layers?.version ?? 0}-${hasSolidBacking ? 1 : 0}-${sanitizeIdPart(resolvedRefraction)}-${sanitizeIdPart(resolvedDispersion)}-${sanitizeIdPart(resolvedFrost)}`;
   const glassBackdrop = useSvg
@@ -521,16 +571,18 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                           values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
                           result="r"
                         />
-                        <feDisplacementMap
-                          in={blurResult}
-                          in2="dispMap"
-                          scale={scaleG}
-                          xChannelSelector="R"
-                          yChannelSelector="G"
-                          result="dispG"
-                        />
+                        {baseScale !== 0 && (
+                          <feDisplacementMap
+                            in={blurResult}
+                            in2="dispMap"
+                            scale={scaleG}
+                            xChannelSelector="R"
+                            yChannelSelector="G"
+                            result="dispG"
+                          />
+                        )}
                         <feColorMatrix
-                          in="dispG"
+                          in={baseScale !== 0 ? "dispG" : blurResult}
                           type="matrix"
                           values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
                           result="g"
@@ -565,7 +617,7 @@ export const LiquidGlass = React.memo(function LiquidGlass({
                   </>
                 )}
 
-                {hasDarkenLayer && (
+                {hasDarkenLayer && !useCssDarken && (
                   <>
                     <feImage
                       x="0"
@@ -591,142 +643,37 @@ export const LiquidGlass = React.memo(function LiquidGlass({
               </filter>
             )}
 
-            {/* Drop Shadow 3: SVG Plus-Darker Fallback (only when CSS plus-darker is unavailable) */}
-            {needsDsAllSvg && (
-              <filter id={dsAllFilterId} colorInterpolationFilters="sRGB">
-                <feComponentTransfer>
-                  <feFuncR
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.all.intensity}
-                  />
-                  <feFuncG
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.all.intensity}
-                  />
-                  <feFuncB
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.all.intensity}
-                  />
-                </feComponentTransfer>
-              </filter>
+            {needsDsRingSvg && (
+              <PlusDarkerFilter id={dsRingFilterId} r={dsCfg.ring.intensity} />
             )}
 
-            {/* Drop Shadows 1 & 2: SVG Plus-Darker Fallback */}
-            {needsDsSidesSvg && (
-              <filter id={dsSidesFilterId} colorInterpolationFilters="sRGB">
-                <feComponentTransfer>
-                  <feFuncR
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.sides.intensity}
-                  />
-                  <feFuncG
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.sides.intensity}
-                  />
-                  <feFuncB
-                    type="linear"
-                    slope="1"
-                    intercept={-dsCfg.sides.intensity}
-                  />
-                </feComponentTransfer>
-              </filter>
-            )}
-
-            {/* Tinted Variant: SVG Plus-Darker Fallback */}
             {needsTintSvg && (
-              <filter id={tintFilterId} colorInterpolationFilters="sRGB">
-                <feComponentTransfer>
-                  <feFuncR
-                    type="linear"
-                    slope="1"
-                    intercept={-Number(tintSubR)}
-                  />
-                  <feFuncG
-                    type="linear"
-                    slope="1"
-                    intercept={-Number(tintSubG)}
-                  />
-                  <feFuncB
-                    type="linear"
-                    slope="1"
-                    intercept={-Number(tintSubB)}
-                  />
-                </feComponentTransfer>
-              </filter>
+              <PlusDarkerFilter
+                id={tintFilterId}
+                r={tintSubR}
+                g={tintSubG}
+                b={tintSubB}
+              />
             )}
           </defs>
         </svg>
       )}
 
-      {/* 0A. Drop Shadow 3 (All-around outer ring) */}
-      {layers && dsCfg.all.enabled && (
+      {/* 0A. Outer Drop Shadow Ring */}
+      {layers && dsCfg.ring.enabled && (
         <div
-          style={{
-            ...RING_BASE_STYLE,
-            ...RING_MASK_STYLE,
-            inset: `-${dsCfg.all.widthPx}px`,
-            padding: `${dsCfg.all.widthPx}px`,
-            borderRadius:
-              layers.radius > 0
-                ? `${layers.radius + dsCfg.all.widthPx}px`
-                : "0px",
-            ...(useCssPlusDarker
-              ? {
-                  backgroundColor: plusDarkerGray(dsCfg.all.intensity),
-                  mixBlendMode: "plus-darker",
-                }
-              : useSvg
-                ? {
-                    backdropFilter: `url(#${dsAllFilterId})`,
-                    WebkitBackdropFilter: `url(#${dsAllFilterId})`,
-                  }
-                : {
-                    backgroundColor: `rgba(0, 0, 0, ${dsCfg.all.intensity})`,
-                    mixBlendMode: "normal",
-                  }),
-          }}
+          style={getOuterRingStyle(
+            layers.radius,
+            dsCfg.ring.widthPx,
+            dsCfg.ring.intensity,
+            dsRingFilterId,
+            useCssPlusDarker,
+            useSvg,
+          )}
         />
       )}
 
-      {/* 0B. Drop Shadows 1 & 2 (Left & Right outer rings) */}
-      {layers && dsCfg.sides.enabled && (
-        <div
-          style={{
-            ...RING_BASE_STYLE,
-            ...RING_MASK_STYLE,
-            top: 0,
-            bottom: 0,
-            left: `-${dsCfg.sides.widthPx}px`,
-            right: `-${dsCfg.sides.widthPx}px`,
-            padding: `0px ${dsCfg.sides.widthPx}px`,
-            borderRadius:
-              layers.radius > 0
-                ? `${layers.radius + dsCfg.sides.widthPx}px`
-                : "0px",
-            ...(useCssPlusDarker
-              ? {
-                  backgroundColor: plusDarkerGray(dsCfg.sides.intensity),
-                  mixBlendMode: "plus-darker",
-                }
-              : useSvg
-                ? {
-                    backdropFilter: `url(#${dsSidesFilterId})`,
-                    WebkitBackdropFilter: `url(#${dsSidesFilterId})`,
-                  }
-                : {
-                    backgroundColor: `rgba(0, 0, 0, ${dsCfg.sides.intensity})`,
-                    mixBlendMode: "normal",
-                  }),
-          }}
-        />
-      )}
-
-      {/* 0C. Solid Backing (Tinted variant: 100% white behind the glass) */}
+      {/* 0B. Solid Backing (Tinted variant: 100% white behind the glass) */}
       {resolvedBackingColor && (
         <div
           style={{

@@ -15,6 +15,7 @@ export function Draggable({
 }: DraggableProps) {
   const ref = useRef<HTMLDivElement>(null);
   const offset = useRef({ x: 0, y: 0 });
+  const rafId = useRef<number | null>(null);
   const dragStart = useRef<{
     pointerX: number;
     pointerY: number;
@@ -23,13 +24,34 @@ export function Draggable({
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  // Use `left`/`top` instead of `transform` so we don't create an isolated
+  // stacking context that breaks `mix-blend-mode` inside LiquidGlass.
+  const applyOffset = () => {
+    rafId.current = null;
+    if (!ref.current) return;
+    ref.current.style.left = `${offset.current.x}px`;
+    ref.current.style.top = `${offset.current.y}px`;
+  };
+
   useEffect(() => {
+    if (rafId.current !== null) {
+      window.cancelAnimationFrame(rafId.current);
+      rafId.current = null;
+    }
     offset.current = { x: 0, y: 0 };
     if (ref.current) {
       ref.current.style.left = "0px";
       ref.current.style.top = "0px";
     }
   }, [resetSignal]);
+
+  useEffect(() => {
+    return () => {
+      if (rafId.current !== null) {
+        window.cancelAnimationFrame(rafId.current);
+      }
+    };
+  }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -44,14 +66,14 @@ export function Draggable({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart.current || !ref.current) return;
-    const x =
-      dragStart.current.originX + (e.clientX - dragStart.current.pointerX);
-    const y =
-      dragStart.current.originY + (e.clientY - dragStart.current.pointerY);
-    offset.current = { x, y };
-    ref.current.style.left = `${x}px`;
-    ref.current.style.top = `${y}px`;
+    if (!dragStart.current) return;
+    offset.current = {
+      x: dragStart.current.originX + (e.clientX - dragStart.current.pointerX),
+      y: dragStart.current.originY + (e.clientY - dragStart.current.pointerY),
+    };
+    if (rafId.current === null) {
+      rafId.current = window.requestAnimationFrame(applyOffset);
+    }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -60,6 +82,10 @@ export function Draggable({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     dragStart.current = null;
+    if (rafId.current !== null) {
+      window.cancelAnimationFrame(rafId.current);
+      applyOffset();
+    }
     setIsDragging(false);
   };
 

@@ -1,13 +1,11 @@
 "use client";
 
-import { Check } from "@coolicons/react";
-
 import { useState } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { Draggable } from "@/components/Draggable";
+import { Check } from "@coolicons/react";
 import { LiquidGlass } from "@davidwuchta/liquid-glass";
+import { Draggable } from "@/components/Draggable";
 
-// Replace individual entries below with your own images later
 import ImgHomeBg from "@/assets/images/img-bg-09.webp";
 
 const SHOWCASE_IMAGES = {
@@ -95,7 +93,7 @@ export function Showcase() {
               frost={2}
               fills={false}
               radius={1000}
-              className="w-24 h-24"
+              className="h-24 w-24"
               contentClassName="flex items-center justify-center"
             >
               <p className="text-2xl font-bold">-4°</p>
@@ -119,7 +117,7 @@ export function Showcase() {
               frost={2}
               fills={false}
               radius={1000}
-              className="w-24 h-24"
+              className="h-24 w-24"
             />
           </Draggable>
         </ShowcaseCard>
@@ -138,8 +136,7 @@ export function Showcase() {
               dispersion={0}
               lightOpacity={50}
               radius={1000}
-              className="w-48 h-24"
-              contentClassName="flex flex-col items-center justify-center text-white"
+              className="h-24 w-48"
             />
           </Draggable>
         </ShowcaseCard>
@@ -147,7 +144,7 @@ export function Showcase() {
         {/* Opaque Light */}
         <ShowcaseCard
           title="Opaque Light"
-          subtitle='theme="light" variant="opaque" dispersion={0}'
+          subtitle='theme="light" variant="opaque"'
           image={SHOWCASE_IMAGES.clearLight}
           imageClassName="brightness-110"
         >
@@ -155,9 +152,8 @@ export function Showcase() {
             <LiquidGlass
               theme="light"
               variant="opaque"
-              dispersion={0}
               radius={1000}
-              className="w-48 h-24"
+              className="h-24 w-48"
               contentClassName="flex items-center justify-center"
             >
               <p className="text-2xl font-bold text-black">
@@ -170,16 +166,15 @@ export function Showcase() {
         {/* Opaque Dark */}
         <ShowcaseCard
           title="Opaque Dark"
-          subtitle='theme="dark" variant="opaque" dispersion={0}'
+          subtitle='theme="dark" variant="opaque"'
           image={SHOWCASE_IMAGES.opaqueGradient}
         >
           <Draggable resetSignal={resetSignal}>
             <LiquidGlass
               theme="dark"
               variant="opaque"
-              dispersion={0}
               radius={1000}
-              className="w-48 h-24"
+              className="h-24 w-48"
               contentClassName="flex flex-col items-center justify-center text-white"
             >
               <span className="text-2xl font-semibold tracking-tight">
@@ -200,7 +195,7 @@ export function Showcase() {
               theme="dark"
               tint="blue"
               radius={1000}
-              className="w-24 h-24"
+              className="h-24 w-24"
               contentClassName="flex items-center justify-center"
             >
               <Check size={64} />

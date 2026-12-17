@@ -29,19 +29,30 @@ export interface LayerShadingConfig {
   >;
 }
 
+export interface GenerateLayersParams {
+  w: number;
+  h: number;
+  radius: number;
+  depth: number;
+  splay: number;
+  lightAngle: number;
+  lightOpacity: number;
+  config: LayerShadingConfig;
+  svgBackdrop: boolean;
+}
+
 const EMPTY_SHADING: ShadingLayers = {
   darkenUrl: "",
   brightenUrl: "",
   rimUrl: "",
 };
 
+const NEUTRAL_DISP_PIXEL = new Uint32Array(
+  new Uint8Array([128, 128, 128, 255]).buffer,
+)[0];
+
 const dispCache = new Map<string, string>();
 const shadingCache = new Map<string, ShadingLayers>();
-
-function getDispScale(): number {
-  if (typeof window === "undefined") return 1;
-  return Math.min(Math.max(1, window.devicePixelRatio || 1), 2);
-}
 
 function lruGet<T>(cache: Map<string, T>, key: string): T | undefined {
   const value = cache.get(key);
@@ -104,6 +115,64 @@ function createCanvas2D(w: number, h: number) {
   return { canvas, ctx, img, data: img.data };
 }
 
+const sdf = { dist: 0, nx: 0, ny: 0 };
+
+function evalRoundedBox(
+  px: number,
+  py: number,
+  innerX: number,
+  innerY: number,
+  r: number,
+) {
+  const qx = Math.abs(px) - innerX;
+  const qy = Math.abs(py) - innerY;
+
+  if (qx > 0 && qy > 0) {
+    const len = Math.hypot(qx, qy) || 1;
+    sdf.dist = len - r;
+    sdf.nx = (px < 0 ? -qx : qx) / len;
+    sdf.ny = (py < 0 ? -qy : qy) / len;
+  } else if (qx > qy) {
+    sdf.dist = qx - r;
+    sdf.nx = px < 0 ? -1 : px > 0 ? 1 : 0;
+    sdf.ny = 0;
+  } else if (qy > qx) {
+    sdf.dist = qy - r;
+    sdf.nx = 0;
+    sdf.ny = py < 0 ? -1 : py > 0 ? 1 : 0;
+  } else {
+    sdf.dist = qx - r;
+    sdf.nx = px < 0 ? -Math.SQRT1_2 : px > 0 ? Math.SQRT1_2 : 0;
+    sdf.ny = py < 0 ? -Math.SQRT1_2 : py > 0 ? Math.SQRT1_2 : 0;
+  }
+}
+
+/**
+ * Returns the horizontal half-width centered at px=0 where every pixel on row
+ * `ay = |py|` is guaranteed to satisfy `distFromEdge >= dist`.
+ */
+function computeInteriorHalfSpan(
+  ay: number,
+  rx: number,
+  ry: number,
+  r: number,
+  innerX: number,
+  innerY: number,
+  dist: number,
+): number {
+  if (ay >= ry - dist) return 0;
+  if (ay <= innerY) return Math.max(0, rx - dist);
+  const qy = ay - innerY;
+  const rem = r - dist;
+  return innerX + Math.sqrt(rem * rem - qy * qy);
+}
+
+// Deterministic Interleaved Gradient Noise in [0, 1) to eliminate 8-bit quantization banding
+function ign(x: number, y: number): number {
+  const n = 52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1);
+  return n - Math.floor(n);
+}
+
 /**
  * Applies a Gaussian blur with edge-clamped padding (equivalent to SVG
  * `edgeMode="duplicate"`) so the displacement map borders never darken toward 0.
@@ -124,14 +193,12 @@ function blurDisplacementCanvas(
   const pCtx = padded.getContext("2d");
   if (!pCtx) return src.toDataURL();
 
-  // Center
+  // Center + 4 edges + 4 corners
   pCtx.drawImage(src, 0, 0, dw, dh, pad, pad, dw, dh);
-  // 4 edges (stretched 1px strips)
   pCtx.drawImage(src, 0, 0, dw, 1, pad, 0, dw, pad);
   pCtx.drawImage(src, 0, dh - 1, dw, 1, pad, pad + dh, dw, pad);
   pCtx.drawImage(src, 0, 0, 1, dh, 0, pad, pad, dh);
   pCtx.drawImage(src, dw - 1, 0, 1, dh, pad + dw, pad, pad, dh);
-  // 4 corners
   pCtx.drawImage(src, 0, 0, 1, 1, 0, 0, pad, pad);
   pCtx.drawImage(src, dw - 1, 0, 1, 1, pad + dw, 0, pad, pad);
   pCtx.drawImage(src, 0, dh - 1, 1, 1, 0, pad + dh, pad, pad);
@@ -148,17 +215,17 @@ function blurDisplacementCanvas(
   return out.toDataURL();
 }
 
-export function getOrGenerateLayers(
-  w: number,
-  h: number,
-  radius: number,
-  depth: number,
-  splay: number,
-  lightAngle: number,
-  lightOpacity: number,
-  config: LayerShadingConfig,
-  svgBackdrop: boolean,
-): CachedLayers {
+export function getOrGenerateLayers({
+  w,
+  h,
+  radius,
+  depth,
+  splay,
+  lightAngle,
+  lightOpacity,
+  config,
+  svgBackdrop,
+}: GenerateLayersParams): CachedLayers {
   const refCfg = GLASS_CONFIG.refraction;
   const {
     needsDisplacement,
@@ -184,8 +251,7 @@ export function getOrGenerateLayers(
   const needsAnyShading = needsDarken || needsBrighten || needsRim;
 
   const needsDisp = svgBackdrop && needsDisplacement;
-  const dispScale = getDispScale();
-  const dispKey = `${w}x${h}-${r}-${depth}-${splay}-${dispScale}`;
+  const dispKey = `${w}x${h}-${r}-${depth}-${splay}`;
   const shadingKey = [
     `${w}x${h}`,
     r,
@@ -225,89 +291,53 @@ export function getOrGenerateLayers(
   const computeShading = needsAnyShading && cachedShading === undefined;
 
   if (!computeDisp && cachedShading !== undefined) {
-    return {
-      displacementUrl: cachedDisp ?? "",
-      ...cachedShading,
-    };
+    return { displacementUrl: cachedDisp ?? "", ...cachedShading };
   }
 
   const innerX = rx - r;
   const innerY = ry - r;
-
-  const sdRoundedBox = (px: number, py: number, cornerR: number) => {
-    const qx = Math.abs(px) - (rx - cornerR);
-    const qy = Math.abs(py) - (ry - cornerR);
-    return (
-      Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
-      Math.min(Math.max(qx, qy), 0) -
-      cornerR
-    );
-  };
-
-  const normal = { x: 0, y: 0 };
-  const computeRoundedBoxNormal = (
-    px: number,
-    py: number,
-    boxInnerX: number,
-    boxInnerY: number,
-  ) => {
-    const qx = Math.abs(px) - boxInnerX;
-    const qy = Math.abs(py) - boxInnerY;
-
-    if (qx > 0 && qy > 0) {
-      const len = Math.hypot(qx, qy) || 1;
-      normal.x = (px < 0 ? -qx : qx) / len;
-      normal.y = (py < 0 ? -qy : qy) / len;
-    } else if (qx > qy) {
-      normal.x = px < 0 ? -1 : px > 0 ? 1 : 0;
-      normal.y = 0;
-    } else if (qy > qx) {
-      normal.x = 0;
-      normal.y = py < 0 ? -1 : py > 0 ? 1 : 0;
-    } else {
-      normal.x = px < 0 ? -Math.SQRT1_2 : px > 0 ? Math.SQRT1_2 : 0;
-      normal.y = py < 0 ? -Math.SQRT1_2 : py > 0 ? Math.SQRT1_2 : 0;
-    }
-  };
-
   const bevel = Math.max(1, depth);
 
+  // --- 1. 1x Pre-Blurred Displacement Map ---
   let displacementUrl = cachedDisp ?? "";
   if (computeDisp) {
-    const dw = Math.max(1, Math.ceil(w * dispScale));
-    const dh = Math.max(1, Math.ceil(h * dispScale));
-    const dispSurface = createCanvas2D(dw, dh);
+    const dispSurface = createCanvas2D(w, h);
 
     if (dispSurface) {
       const dispData = dispSurface.data;
+      new Uint32Array(dispData.buffer).fill(NEUTRAL_DISP_PIXEL);
+
       const splayExp = 1.85 + ((100 - splay) / 100) * 0.75;
       const shoulderT = refCfg.shoulderThreshold;
       const shoulderSpan = 1 - shoulderT;
       const shoulderNorm = shoulderT + shoulderSpan * 0.5;
-      const scaleX = w / dw;
-      const scaleY = h / dh;
 
-      for (let y = 0; y < dh; y++) {
-        const py = (y + 0.5) * scaleY - ry;
-        for (let x = 0; x < dw; x++) {
-          const px = (x + 0.5) * scaleX - rx;
-          const distFromEdge = -sdRoundedBox(px, py, r);
-          const idx = (y * dw + x) * 4;
+      for (let y = 0; y < h; y++) {
+        const py = y + 0.5 - ry;
+        const span = computeInteriorHalfSpan(
+          Math.abs(py),
+          rx,
+          ry,
+          r,
+          innerX,
+          innerY,
+          bevel,
+        );
+        const skipStart = span > 0 ? Math.ceil(rx - span - 0.5) : -1;
+        const skipEnd = span > 0 ? Math.floor(rx + span - 0.5) : -1;
 
-          if (distFromEdge >= bevel) {
-            dispData[idx] = 128;
-            dispData[idx + 1] = 128;
-            dispData[idx + 2] = 128;
-            dispData[idx + 3] = 255;
+        for (let x = 0; x < w; x++) {
+          if (x === skipStart && skipEnd >= skipStart) {
+            x = skipEnd;
             continue;
           }
 
-          computeRoundedBoxNormal(px, py, innerX, innerY);
-          const normX = normal.x;
-          const normY = normal.y;
+          const px = x + 0.5 - rx;
+          evalRoundedBox(px, py, innerX, innerY, r);
+          const distFromEdge = -sdf.dist;
+          if (distFromEdge >= bevel) continue;
 
-          const clampedDist = Math.max(0, distFromEdge);
-          const t = 1 - clampedDist / bevel;
+          const t = 1 - Math.max(0, distFromEdge) / bevel;
           let tSoft: number;
           if (t < shoulderT) {
             tSoft = t / shoulderNorm;
@@ -317,24 +347,21 @@ export function getOrGenerateLayers(
               (shoulderT + shoulderSpan * (u - 0.5 * u * u)) / shoulderNorm;
           }
           const mag = Math.pow(tSoft, splayExp);
-          const nx = -normX * mag;
-          const ny = -normY * mag;
 
+          const idx = (y * w + x) * 4;
           dispData[idx] = Math.round(
-            Math.min(255, Math.max(0, 128 + nx * 127)),
+            Math.min(255, Math.max(0, 128 - sdf.nx * mag * 127)),
           );
           dispData[idx + 1] = Math.round(
-            Math.min(255, Math.max(0, 128 + ny * 127)),
+            Math.min(255, Math.max(0, 128 - sdf.ny * mag * 127)),
           );
-          dispData[idx + 2] = 128;
-          dispData[idx + 3] = 255;
         }
       }
 
       dispSurface.ctx.putImageData(dispSurface.img, 0, 0);
       displacementUrl = blurDisplacementCanvas(
         dispSurface.canvas,
-        refCfg.dispMapBlurStdDev * dispScale,
+        refCfg.dispMapBlurStdDev,
       );
       lruSet(dispCache, dispKey, displacementUrl);
     }
@@ -352,10 +379,7 @@ export function getOrGenerateLayers(
       (needsBrighten && !brightSurface) ||
       (needsRim && !rimSurface)
     ) {
-      return {
-        displacementUrl,
-        ...EMPTY_SHADING,
-      };
+      return { displacementUrl, ...EMPTY_SHADING };
     }
 
     if (darkSurface && svgBackdrop) darkSurface.data.fill(255);
@@ -381,12 +405,6 @@ export function getOrGenerateLayers(
     const lx = Math.cos(rad);
     const ly = Math.sin(rad);
 
-    // Deterministic Interleaved Gradient Noise in [0, 1) to eliminate 8-bit quantization banding
-    const ign = (x: number, y: number) => {
-      const n = 52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1);
-      return n - Math.floor(n);
-    };
-
     const maxShadeDist = Math.max(
       topDarkenMax > 0 || bottomBrightenMax > 0 ? shadeDepth : 0,
       isLightCfg.intensity > 0 ? isLightCfg.depth : 0,
@@ -400,16 +418,32 @@ export function getOrGenerateLayers(
 
     for (let y = 0; y < h; y++) {
       const py = y + 0.5 - ry;
-      for (let x = 0; x < w; x++) {
-        const px = x + 0.5 - rx;
-        const distFromEdge = -sdRoundedBox(px, py, r);
+      const span = computeInteriorHalfSpan(
+        Math.abs(py),
+        rx,
+        ry,
+        r,
+        innerX,
+        innerY,
+        maxComputeDist,
+      );
+      const skipStart = span > 0 ? Math.ceil(rx - span - 0.5) : -1;
+      const skipEnd = span > 0 ? Math.floor(rx + span - 0.5) : -1;
 
+      for (let x = 0; x < w; x++) {
+        if (x === skipStart && skipEnd >= skipStart) {
+          x = skipEnd;
+          continue;
+        }
+
+        const px = x + 0.5 - rx;
+        evalRoundedBox(px, py, innerX, innerY, r);
+        const distFromEdge = -sdf.dist;
         if (distFromEdge < -0.5 || distFromEdge >= maxComputeDist) continue;
 
         const idx = (y * w + x) * 4;
-        computeRoundedBoxNormal(px, py, innerX, innerY);
-        const normX = normal.x;
-        const normY = normal.y;
+        const normX = sdf.nx;
+        const normY = sdf.ny;
 
         // --- A. Fixed-Distance Bevel Shading + Inner Shadows 1, 2 & 3 ---
         if (
@@ -423,28 +457,28 @@ export function getOrGenerateLayers(
           let sNormX = normX;
           let sNormY = normY;
           if (!sameShadeRadius) {
-            computeRoundedBoxNormal(px, py, shadeInnerX, shadeInnerY);
-            sNormX = normal.x;
-            sNormY = normal.y;
+            evalRoundedBox(px, py, shadeInnerX, shadeInnerY, rShade);
+            sNormX = sdf.nx;
+            sNormY = sdf.ny;
           }
 
           const shadeDot = sNormX * lx + sNormY * ly;
 
           if (distFromEdge < shadeDepth) {
             const s = 1 - distFromEdge / shadeDepth;
-
             if (darkData && topDarkenMax > 0 && shadeDot > 0) {
-              const topProfile = Math.pow(s, bevelCfg.topProfileExp);
-              const dir = Math.pow(shadeDot, bevelCfg.topDirExp);
-              darkSub += topDarkenMax * topProfile * dir;
+              darkSub +=
+                topDarkenMax *
+                Math.pow(s, bevelCfg.topProfileExp) *
+                Math.pow(shadeDot, bevelCfg.topDirExp);
             } else if (brightData && bottomBrightenMax > 0 && shadeDot < 0) {
-              const bottomProfile = Math.pow(s, bevelCfg.bottomProfileExp);
-              const dir = Math.pow(-shadeDot, bevelCfg.bottomDirExp);
-              addAlpha += bottomBrightenMax * bottomProfile * dir;
+              addAlpha +=
+                bottomBrightenMax *
+                Math.pow(s, bevelCfg.bottomProfileExp) *
+                Math.pow(-shadeDot, bevelCfg.bottomDirExp);
             }
           }
 
-          // Inner Shadows 1 & 2 (Top + Bottom, Plus lighter)
           if (
             brightData &&
             isLightCfg.intensity > 0 &&
@@ -456,13 +490,13 @@ export function getOrGenerateLayers(
                 0,
                 1 - Math.max(0, distFromEdge - 1) / isLightCfg.depth,
               );
-              const profile = Math.pow(innerT, isLightCfg.falloff);
-              const dir = Math.pow(verticalDot, isLightCfg.dirExp);
-              addAlpha += isLightCfg.intensity * profile * dir;
+              addAlpha +=
+                isLightCfg.intensity *
+                Math.pow(innerT, isLightCfg.falloff) *
+                Math.pow(verticalDot, isLightCfg.dirExp);
             }
           }
 
-          // Inner Shadow 3 (Top only: #E6E6E6, Plus darker)
           if (
             darkData &&
             isDarkCfg.intensity > 0 &&
@@ -474,9 +508,10 @@ export function getOrGenerateLayers(
                 0,
                 1 - Math.max(0, distFromEdge - 1) / isDarkCfg.depth,
               );
-              const profile = Math.pow(innerT3, isDarkCfg.falloff);
-              const dir = Math.pow(topVerticalDot, isDarkCfg.dirExp);
-              darkSub += isDarkCfg.intensity * profile * dir;
+              darkSub +=
+                isDarkCfg.intensity *
+                Math.pow(innerT3, isDarkCfg.falloff) *
+                Math.pow(topVerticalDot, isDarkCfg.dirExp);
             }
           }
 
@@ -491,9 +526,6 @@ export function getOrGenerateLayers(
               darkData[idx + 2] = val;
               darkData[idx + 3] = 255;
             } else {
-              darkData[idx] = 0;
-              darkData[idx + 1] = 0;
-              darkData[idx + 2] = 0;
               darkData[idx + 3] = Math.round(
                 Math.min(255, Math.max(0, Math.min(1, darkSub) * 255 + dither)),
               );
@@ -512,20 +544,19 @@ export function getOrGenerateLayers(
         }
 
         // --- B. Pre-Clipped, Anti-Aliased Surface-Normal Specular Rim ---
-        if (rimData && distFromEdge >= -0.5 && distFromEdge <= rimMaxDist) {
+        if (rimData && distFromEdge <= rimMaxDist) {
           const outerAA = Math.min(1, Math.max(0, distFromEdge + 0.5));
           const innerAA = Math.min(1, Math.max(0, rimMaxDist - distFromEdge));
-          const coverage = outerAA * innerAA;
           const dot = normX * lx + normY * ly;
           const primary =
             Math.pow(Math.max(0, dot), rimCfg.exp) * primaryRimMax;
           const bounce = Math.pow(Math.max(0, -dot), rimCfg.exp) * bounceRimMax;
-          const rimAlpha = Math.min(1, primary + bounce) * coverage;
-
           rimData[idx] = 255;
           rimData[idx + 1] = 255;
           rimData[idx + 2] = 255;
-          rimData[idx + 3] = Math.round(rimAlpha * 255);
+          rimData[idx + 3] = Math.round(
+            Math.min(1, primary + bounce) * outerAA * innerAA * 255,
+          );
         }
       }
     }
@@ -543,8 +574,5 @@ export function getOrGenerateLayers(
     shading = cachedShading!;
   }
 
-  return {
-    displacementUrl,
-    ...shading,
-  };
+  return { displacementUrl, ...shading };
 }

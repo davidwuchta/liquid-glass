@@ -152,6 +152,8 @@ export const INITIAL_STATE: PlaygroundState = {
 
 export function buildJsxSnippet(state: PlaygroundState): string {
   const d = GLASS_CONFIG.defaults;
+  const defaultDispersion =
+    GLASS_PRESETS[state.theme][state.variant].dispersion ?? d.dispersion;
   const defaultFrost =
     GLASS_PRESETS[state.theme][state.variant].frost ?? d.frost;
   const maxRadius = Math.floor(Math.min(state.width, state.height) / 2);
@@ -169,7 +171,7 @@ export function buildJsxSnippet(state: PlaygroundState): string {
     lines.push(`  refraction={${state.refraction}}`);
   }
   if (state.depth !== d.depth) lines.push(`  depth={${state.depth}}`);
-  if (state.dispersion !== d.dispersion) {
+  if (state.dispersion !== defaultDispersion) {
     lines.push(`  dispersion={${state.dispersion}}`);
   }
   if (state.frost !== defaultFrost) lines.push(`  frost={${state.frost}}`);

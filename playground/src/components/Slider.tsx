@@ -38,7 +38,7 @@ export function Slider({
     max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
 
   return (
-    <label className="group block">
+    <label className="block">
       <div className="mb-1 flex items-center justify-between text-xs">
         <span className="text-neutral-300">{label}</span>
         <span className="font-mono text-text-muted">
