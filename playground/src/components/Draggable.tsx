@@ -1,21 +1,49 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 interface DraggableProps {
   children: React.ReactNode;
   className?: string;
   resetSignal?: number;
+  /** Use GPU `transform: translate3d` + `--lg-drag-x`/`--lg-drag-y` CSS vars instead of `left`/`top`. */
+  useTransform?: boolean;
+}
+
+function writeOffset(
+  el: HTMLDivElement,
+  x: number,
+  y: number,
+  useTransform: boolean,
+) {
+  if (useTransform) {
+    el.style.left = "0px";
+    el.style.top = "0px";
+    el.style.setProperty("--lg-drag-x", `${x}px`);
+    el.style.setProperty("--lg-drag-y", `${y}px`);
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  } else {
+    el.style.transform = "";
+    el.style.removeProperty("--lg-drag-x");
+    el.style.removeProperty("--lg-drag-y");
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+  }
 }
 
 export function Draggable({
   children,
   className = "",
   resetSignal = 0,
+  useTransform = false,
 }: DraggableProps) {
   const ref = useRef<HTMLDivElement>(null);
   const offset = useRef({ x: 0, y: 0 });
   const rafId = useRef<number | null>(null);
+  const lastResetRef = useRef(resetSignal);
   const dragStart = useRef<{
     pointerX: number;
     pointerY: number;
@@ -24,26 +52,30 @@ export function Draggable({
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Use `left`/`top` instead of `transform` so we don't create an isolated
-  // stacking context that breaks `mix-blend-mode` inside LiquidGlass.
   const applyOffset = () => {
     rafId.current = null;
     if (!ref.current) return;
-    ref.current.style.left = `${offset.current.x}px`;
-    ref.current.style.top = `${offset.current.y}px`;
+    writeOffset(ref.current, offset.current.x, offset.current.y, useTransform);
   };
 
-  useEffect(() => {
-    if (rafId.current !== null) {
-      window.cancelAnimationFrame(rafId.current);
-      rafId.current = null;
+  useIsomorphicLayoutEffect(() => {
+    if (lastResetRef.current !== resetSignal) {
+      lastResetRef.current = resetSignal;
+      if (rafId.current !== null) {
+        window.cancelAnimationFrame(rafId.current);
+        rafId.current = null;
+      }
+      offset.current = { x: 0, y: 0 };
     }
-    offset.current = { x: 0, y: 0 };
     if (ref.current) {
-      ref.current.style.left = "0px";
-      ref.current.style.top = "0px";
+      writeOffset(
+        ref.current,
+        offset.current.x,
+        offset.current.y,
+        useTransform,
+      );
     }
-  }, [resetSignal]);
+  }, [resetSignal, useTransform]);
 
   useEffect(() => {
     return () => {
@@ -92,13 +124,14 @@ export function Draggable({
   return (
     <div
       ref={ref}
+      style={useTransform ? { left: 0, top: 0 } : undefined}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       className={`relative touch-none select-none ${
-        isDragging ? "cursor-grabbing" : "cursor-grab"
-      } ${className}`}
+        useTransform ? "will-change-transform" : ""
+      } ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${className}`}
     >
       {children}
     </div>

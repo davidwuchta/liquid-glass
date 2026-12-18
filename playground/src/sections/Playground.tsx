@@ -141,6 +141,11 @@ export function Playground() {
 
         <PlaygroundControls
           state={state}
+          isImageBg={
+            bg === "photo01" ||
+            bg === "photo02" ||
+            (bg === "custom" && Boolean(customBgUrl))
+          }
           onUpdate={update}
           onVariantChange={handleVariantChange}
         />

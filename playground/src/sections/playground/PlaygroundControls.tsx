@@ -12,17 +12,20 @@ import { Segmented } from "@/components/Segmented";
 import { Select } from "@/components/Select";
 import { Slider } from "@/components/Slider";
 import {
+  BACKGROUND_MODE_OPTIONS,
   GRADIENT_BLEND_MODE_OPTIONS,
   THEME_OPTIONS,
   TINT_PRESET_KEYS,
   TOGGLE_OPTIONS,
   VARIANT_OPTIONS,
+  type BackgroundMode,
   type GradientBlendMode,
   type PlaygroundState,
 } from "./config";
 
 interface PlaygroundControlsProps {
   state: PlaygroundState;
+  isImageBg: boolean;
   onUpdate: <K extends keyof PlaygroundState>(
     key: K,
     value: PlaygroundState[K],
@@ -49,6 +52,7 @@ function ControlSection({
 
 export function PlaygroundControls({
   state,
+  isImageBg,
   onUpdate,
   onVariantChange,
 }: PlaygroundControlsProps) {
@@ -100,6 +104,35 @@ export function PlaygroundControls({
               title="Custom tint color"
               onChange={(hex) => onUpdate("tint", hex)}
             />
+          </div>
+        )}
+      </ControlSection>
+
+      <ControlSection title="Pipeline">
+        <Segmented<BackgroundMode>
+          value={state.backgroundMode}
+          onChange={(v) => onUpdate("backgroundMode", v)}
+          options={BACKGROUND_MODE_OPTIONS}
+        />
+
+        {state.backgroundMode === "internal" && (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="text-neutral-300">Pre-blur Cache</span>
+              <Segmented<"off" | "on">
+                layout="fit"
+                value={state.backgroundPreblur ? "on" : "off"}
+                onChange={(v) => onUpdate("backgroundPreblur", v === "on")}
+                options={TOGGLE_OPTIONS}
+              />
+            </div>
+
+            {!isImageBg && (
+              <p className="text-[11px] leading-relaxed text-amber-400/90">
+                Select Photo 01, Photo 02, or Upload Image to activate internal
+                background mode (currently falling back to Backdrop).
+              </p>
+            )}
           </div>
         )}
       </ControlSection>

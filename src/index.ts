@@ -1,5 +1,11 @@
 export { LiquidGlass, type LiquidGlassProps } from "./LiquidGlass";
 export {
+  clearBackgroundCache,
+  type GlassBackground,
+  type GlassBackgroundConfig,
+  type GlassBackgroundFit,
+} from "./background";
+export {
   GLASS_CONFIG,
   GLASS_PRESETS,
   GLASS_TINT_PRESETS,

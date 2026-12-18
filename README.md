@@ -119,21 +119,22 @@ export function Example() {
 
 ### Core & Optical Props
 
-| Prop               | Type                              | Default                       | Description                                                                                                                |
-| :----------------- | :-------------------------------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| `theme`            | `"dark" \| "light"`               | `"dark"`                      | Preset to calibrate fills, shadows, and rim lighting for dark or light surfaces.                                           |
-| `variant`          | `"clear" \| "opaque" \| "tinted"` | `"clear"`                     | Preset glass style. Defaults to `"tinted"` when `tint` is passed without `variant`.                                        |
-| `tint`             | `GlassTintColor \| string`        | `"blue"`                      | Built-in tint-colors or custom color (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`).                         |
-| `radius`           | `number`                          | CSS `border-radius`           | Explicit corner radius in pixels. Omit to control rounding via CSS or Tailwind.                                            |
-| `refraction`       | `number`                          | `70`, `0` (on tinted)         | Edge lens displacement strength (`0`–`100`). Set to `0` to switch to the faster native CSS `backdrop-filter: blur()` path. |
-| `depth`            | `number`                          | `30`                          | Width of the refracting glass bevel in pixels.                                                                             |
-| `dispersion`       | `number`                          | `20`, `0` (on opaque, tinted) | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter. Automatically clamped to `refraction`.    |
-| `frost`            | `number`                          | `6`, `60` (on opaque)         | Backdrop blur intensity.                                                                                                   |
-| `splay`            | `number`                          | `20`                          | Bevel falloff curve sharpness (`0`–`100`).                                                                                 |
-| `lightAngle`       | `number`                          | `0`                           | Specular rim and bevel lighting direction in degrees.                                                                      |
-| `lightOpacity`     | `number`                          | `25`                          | Master brightness of the rim highlight and bevel shading (`0`–`100`).                                                      |
-| `contentClassName` | `string`                          | `undefined`                   | ClassName applied to the inner `z-10` content slot.                                                                        |
-| `contentStyle`     | `React.CSSProperties`             | `undefined`                   | CSS Style applied to the inner `z-10` content slot.                                                                        |
+| Prop               | Type                                       | Default                       | Description                                                                                                                |
+| :----------------- | :----------------------------------------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `theme`            | `"dark" \| "light"`                        | `"dark"`                      | Preset to calibrate fills, shadows, and rim lighting for dark or light surfaces.                                           |
+| `variant`          | `"clear" \| "opaque" \| "tinted"`          | `"clear"`                     | Preset glass style. Defaults to `"tinted"` when `tint` is passed without `variant`.                                        |
+| `tint`             | `GlassTintColor \| string`                 | `"blue"`                      | Built-in tint-colors or custom color (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`).                         |
+| `radius`           | `number`                                   | CSS `border-radius`           | Explicit corner radius in pixels. Omit to control rounding via CSS or Tailwind.                                            |
+| `refraction`       | `number`                                   | `70`, `0` (on tinted)         | Edge lens displacement strength (`0`–`100`). Set to `0` to switch to the faster native CSS `backdrop-filter: blur()` path. |
+| `depth`            | `number`                                   | `30`                          | Width of the refracting glass bevel in pixels.                                                                             |
+| `dispersion`       | `number`                                   | `20`, `0` (on opaque, tinted) | RGB chromatic aberration spread. Set to `0` for a faster single-pass GPU filter. Automatically clamped to `refraction`.    |
+| `frost`            | `number`                                   | `6`, `60` (on opaque)         | Backdrop blur intensity.                                                                                                   |
+| `splay`            | `number`                                   | `20`                          | Bevel falloff curve sharpness (`0`–`100`).                                                                                 |
+| `lightAngle`       | `number`                                   | `0`                           | Specular rim and bevel lighting direction in degrees.                                                                      |
+| `lightOpacity`     | `number`                                   | `25`                          | Master brightness of the rim highlight and bevel shading (`0`–`100`).                                                      |
+| `background`       | `string \| GlassBackgroundConfig \| false` | `false`                       | Renders an internal background image for GPU transforms and cross-browser refraction.                                      |
+| `contentClassName` | `string`                                   | `undefined`                   | ClassName applied to the inner `z-10` content slot.                                                                        |
+| `contentStyle`     | `React.CSSProperties`                      | `undefined`                   | CSS Style applied to the inner `z-10` content slot.                                                                        |
 
 ### Layer Overrides
 
@@ -190,6 +191,19 @@ Example: Multi-stop gradient for a brighter top edge with a long soft tail
   }}
 />
 ```
+
+### Internal Background (`background`)
+
+Pass a URL string (`background="/wallpaper.webp"`) or a `GlassBackgroundConfig` object to render the background image internally instead of relying on `backdrop-filter`. This unlocks real refraction and chromatic dispersion in Safari and Firefox, eliminates `backdrop-filter` readbacks, and allows GPU-composited `transform: translate3d()` / `scale()` animations on parent containers without breaking blend modes.
+
+| Option                    | Type                                            | Default     | Description                                                                                                   |
+| :------------------------ | :---------------------------------------------- | :---------- | :------------------------------------------------------------------------------------------------------------ |
+| `src`                     | `string`                                        | —           | Background image URL.                                                                                         |
+| `container`               | `HTMLElement \| RefObject<HTMLElement \| null>` | Viewport    | Reference container the background fills.                                                                     |
+| `fit`                     | `"cover" \| "contain" \| "fill"`                | `"cover"`   | How the image fits its reference container.                                                                   |
+| `positionX` / `positionY` | `number`                                        | `0.5`       | Alignment inside the reference container (`0`–`1`).                                                           |
+| `offsetX` / `offsetY`     | `number \| string`                              | `undefined` | Live ancestor transform offset (px or CSS `var(--...)`) to counter-translate against during GPU drags/swipes. |
+| `preblur`                 | `boolean`                                       | `true`      | Pre-blurs the background once into a shared lossless PNG LRU cache instead of running a per-frame blur.       |
 
 ### Customizing Layers & Color Formats
 

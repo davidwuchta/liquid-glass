@@ -25,6 +25,8 @@ export type BackgroundId =
   | "lightStrips"
   | "custom";
 
+export type BackgroundMode = "backdrop" | "internal";
+
 export type ShapeId = "widget" | "pill" | "circle" | "container";
 
 export const SHAPES: Record<
@@ -53,6 +55,12 @@ export const BACKGROUND_OPTIONS: readonly SegmentedOption<BackgroundId>[] = [
   { value: "lightStrips", label: "Light Strips" },
   { value: "custom", label: "Upload Image" },
 ];
+
+export const BACKGROUND_MODE_OPTIONS: readonly SegmentedOption<BackgroundMode>[] =
+  [
+    { value: "backdrop", label: "Backdrop" },
+    { value: "internal", label: "Internal (GPU)" },
+  ];
 
 export const THEME_OPTIONS: readonly SegmentedOption<GlassTheme>[] = [
   { value: "dark", label: "Dark" },
@@ -107,6 +115,8 @@ export interface PlaygroundState {
   variant: GlassVariant;
   tint: string;
   fillsEnabled: boolean;
+  backgroundMode: BackgroundMode;
+  backgroundPreblur: boolean;
   shape: ShapeId;
   width: number;
   height: number;
@@ -131,6 +141,8 @@ export const INITIAL_STATE: PlaygroundState = {
   variant: "clear",
   tint: "blue",
   fillsEnabled: false,
+  backgroundMode: "backdrop",
+  backgroundPreblur: true,
   shape: "widget",
   width: SHAPES.widget.width,
   height: SHAPES.widget.height,
@@ -186,6 +198,16 @@ export function buildJsxSnippet(state: PlaygroundState): string {
   }
   if (state.variant !== "tinted" && !state.fillsEnabled) {
     lines.push("  fills={false}");
+  }
+  if (state.backgroundMode === "internal") {
+    if (state.backgroundPreblur) {
+      lines.push('  background="/wallpaper.webp"');
+    } else {
+      lines.push("  background={{");
+      lines.push('    src: "/wallpaper.webp",');
+      lines.push("    preblur: false,");
+      lines.push("  }}");
+    }
   }
   if (state.gradientEnabled) {
     lines.push("  gradient={{");

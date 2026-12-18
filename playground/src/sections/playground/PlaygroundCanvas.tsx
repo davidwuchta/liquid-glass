@@ -35,6 +35,7 @@ export function PlaygroundCanvas({
   onCustomImage,
   onCenter,
 }: PlaygroundCanvasProps) {
+  const canvasRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -44,8 +45,20 @@ export function PlaygroundCanvas({
     onCustomImage(file);
   };
 
+  const bgImageSrc =
+    bg === "photo01" || bg === "photo02"
+      ? PLAYGROUND_IMAGES[bg].src
+      : bg === "custom"
+        ? customBgUrl
+        : null;
+  const useInternalBg =
+    state.backgroundMode === "internal" && Boolean(bgImageSrc);
+
   return (
-    <div className="relative flex min-h-140 w-full items-center justify-center overflow-hidden rounded-3xl border border-border bg-background">
+    <div
+      ref={canvasRef}
+      className="relative flex min-h-140 w-full items-center justify-center overflow-hidden rounded-3xl border border-border bg-background"
+    >
       {/* Background Layer (direct sibling of Draggable/LiquidGlass for un-isolated blending) */}
       {(bg === "photo01" || bg === "photo02") && (
         <Image
@@ -121,7 +134,7 @@ export function PlaygroundCanvas({
       )}
 
       {/* Draggable LiquidGlass Specimen */}
-      <Draggable resetSignal={resetDragSignal}>
+      <Draggable resetSignal={resetDragSignal} useTransform={useInternalBg}>
         <LiquidGlass
           theme={state.theme}
           variant={state.variant}
@@ -135,6 +148,18 @@ export function PlaygroundCanvas({
           lightAngle={state.lightAngle}
           lightOpacity={state.lightOpacity}
           fills={state.fillsEnabled ? undefined : false}
+          background={
+            useInternalBg && bgImageSrc
+              ? {
+                  src: bgImageSrc,
+                  container: canvasRef,
+                  fit: "cover",
+                  offsetX: "var(--lg-drag-x, 0px)",
+                  offsetY: "var(--lg-drag-y, 0px)",
+                  preblur: state.backgroundPreblur,
+                }
+              : false
+          }
           gradient={
             state.gradientEnabled
               ? {
